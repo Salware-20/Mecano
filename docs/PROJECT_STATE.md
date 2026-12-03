@@ -1,4 +1,8 @@
-# PROJECT STATE: Mecano
+# PROJECT STATE: Mecano (documento histórico)
+
+> **Documento archivado el 3 de diciembre de 2026.**
+> Este archivo fue la fuente de verdad técnica durante el desarrollo del proyecto. La documentación vigente y mantenida es el **[README](../README.md)**.
+> Su contenido se conserva como referencia de decisiones, riesgos e incidencias de la etapa 2026; algunas rutas, configuraciones, conteos y fragmentos de código pueden estar desactualizados respecto al árbol actual.
 
 ## 1. Resumen ejecutivo
 

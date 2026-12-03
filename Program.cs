@@ -7,8 +7,10 @@ using Mecano.Entidad.Constantes;
 using Mecano.Logica.Interfaces;
 using Mecano.Logica.Servicios;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
+using System.IO;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +20,15 @@ builder.Services.AddRazorComponents()
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 Console.WriteLine($"Archivos cargados: {string.Join(", ", builder.Configuration.Sources.Select(s => s.ToString()))}");
+
+// Configuración de Data Protection - Persistir llaves en disco en ruta "App_Data/Keys"
+var keysPath = Path.Combine(Directory.GetCurrentDirectory(), "App_Data/Keys");
+if (!Directory.Exists(keysPath))
+{
+    Directory.CreateDirectory(keysPath);
+}
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
 var serverVersion = new MySqlServerVersion(new Version(8, 0, 41));
 
@@ -39,7 +50,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(options =>
     {
         options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true;
@@ -109,7 +120,7 @@ app.UseWhen(
 // 404 sale con cuerpo vacío (el navegador muestra su propia página de error).
 app.UseRouting();
 
-app.UseHttpsRedirection();
+// app.UseHttpsRedirection(); // Desactivado para entornos compartidos HTTP en SmarterASP.NET
 
 app.UseAntiforgery();
 
