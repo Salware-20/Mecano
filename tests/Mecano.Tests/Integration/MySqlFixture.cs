@@ -1,0 +1,227 @@
+using System.Diagnostics;
+using Mecano.Data;
+using Mecano.Entidad.Clases;
+using Mecano.Entidad.Constantes;
+using Mecano.Logica.Utilidades;
+using Microsoft.EntityFrameworkCore;
+using Testcontainers.MySql;
+using Xunit;
+
+namespace Mecano.Tests.Integration;
+
+/// <summary>
+/// Levanta un MySQL 8 efímero con Testcontainers, aplica las migraciones reales
+/// y siembra el mínimo necesario para probar los servicios de citas.
+/// Si Docker no está disponible, las pruebas se omiten en lugar de fallar.
+/// </summary>
+public sealed class MySqlFixture : IAsyncLifetime
+{
+    private MySqlContainer? _container;
+    private DbContextOptions<MySQLDBContext>? _options;
+
+    public string? ConnectionString { get; private set; }
+    public string? SkipReason { get; private set; }
+    public bool IsAvailable => ConnectionString is not null;
+
+    public int CategoriaFrenosId { get; private set; }
+    public int CategoriaMotorId { get; private set; }
+    public int ServicioFrenosId { get; private set; }
+    public int ServicioMotorId { get; private set; }
+    public int ServicioInactivoId { get; private set; }
+    public int MecanicoFrenosId { get; private set; }
+    public int MecanicoFrenosInactivoId { get; private set; }
+    public int MecanicoMotorId { get; private set; }
+    public int ClienteId { get; private set; }
+    public int VehiculoId { get; private set; }
+
+    public async Task InitializeAsync()
+    {
+        if (!await DockerDisponibleAsync())
+        {
+            SkipReason = "Docker no está disponible. Inicia Docker Desktop para ejecutar las pruebas de integración.";
+            return;
+        }
+
+        try
+        {
+            _container = new MySqlBuilder("mysql:8.0.41")
+                .WithDatabase("mecano_tests")
+                .WithUsername("mecano")
+                .WithPassword("MecanoTest123!")
+                .Build();
+
+            await _container.StartAsync();
+            ConnectionString = _container.GetConnectionString();
+            _options = new DbContextOptionsBuilder<MySQLDBContext>()
+                .UseMySql(ConnectionString, new MySqlServerVersion(new Version(8, 0, 41)))
+                .Options;
+
+            await using var context = CreateContext();
+            await context.Database.MigrateAsync();
+            await SeedAsync(context);
+        }
+        catch (Exception ex)
+        {
+            SkipReason = $"No se pudo preparar MySQL de pruebas: {ex.Message}";
+            ConnectionString = null;
+            await DisposeAsync();
+        }
+    }
+
+    public MySQLDBContext CreateContext()
+    {
+        if (_options is null)
+            throw new InvalidOperationException("El contenedor de MySQL no está disponible.");
+
+        return new MySQLDBContext(_options);
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_container is not null)
+        {
+            await _container.DisposeAsync();
+            _container = null;
+        }
+    }
+
+    private async Task SeedAsync(MySQLDBContext context)
+    {
+        var frenos = new Categoria { Nombre = "Frenos", Descripcion = "Sistema de frenos" };
+        var motor = new Categoria { Nombre = "Motor", Descripcion = "Sistema de motor" };
+        context.Categorias.AddRange(frenos, motor);
+        await context.SaveChangesAsync();
+
+        CategoriaFrenosId = frenos.CategoriaId;
+        CategoriaMotorId = motor.CategoriaId;
+
+        var servicioFrenos = new Servicio
+        {
+            Nombre = "Cambio de pastillas",
+            Precio = 25000,
+            DuracionMinutos = 60,
+            Activo = true,
+            CategoriaId = frenos.CategoriaId
+        };
+        var servicioMotor = new Servicio
+        {
+            Nombre = "Alineación",
+            Precio = 30000,
+            DuracionMinutos = 60,
+            Activo = true,
+            CategoriaId = motor.CategoriaId
+        };
+        var servicioInactivo = new Servicio
+        {
+            Nombre = "Servicio descontinuado",
+            Precio = 10000,
+            DuracionMinutos = 30,
+            Activo = false,
+            CategoriaId = frenos.CategoriaId
+        };
+        context.Servicio.AddRange(servicioFrenos, servicioMotor, servicioInactivo);
+        await context.SaveChangesAsync();
+
+        ServicioFrenosId = servicioFrenos.ServicioId;
+        ServicioMotorId = servicioMotor.ServicioId;
+        ServicioInactivoId = servicioInactivo.ServicioId;
+
+        var hash = PasswordHasher.Hash("Mecanico123*");
+        var carlos = new Mecanico
+        {
+            Nombre = "Carlos Pruebas",
+            Email = "carlos.pruebas@mecano.cr",
+            HashPassword = hash,
+            Telefono = "88880001",
+            EspecialidadId = frenos.CategoriaId,
+            Activo = true
+        };
+        var pedro = new Mecanico
+        {
+            Nombre = "Pedro Inactivo",
+            Email = "pedro.pruebas@mecano.cr",
+            HashPassword = hash,
+            Telefono = "88880002",
+            EspecialidadId = frenos.CategoriaId,
+            Activo = false,
+            MotivoDesactivacion = "Prueba de integración"
+        };
+        var maria = new Mecanico
+        {
+            Nombre = "María Pruebas",
+            Email = "maria.pruebas@mecano.cr",
+            HashPassword = hash,
+            Telefono = "88880003",
+            EspecialidadId = motor.CategoriaId,
+            Activo = true
+        };
+        context.Mecanico.AddRange(carlos, pedro, maria);
+        await context.SaveChangesAsync();
+
+        MecanicoFrenosId = carlos.MecanicoId;
+        MecanicoFrenosInactivoId = pedro.MecanicoId;
+        MecanicoMotorId = maria.MecanicoId;
+
+        var cliente = new Cliente
+        {
+            CedulaIdentidad = "101110111",
+            TipoIdentificacion = TipoIdentificacion.Nacional,
+            NombreCompleto = "Cliente de Pruebas",
+            Telefono = "88888888",
+            Correo = "cliente.pruebas@example.com",
+            Activo = true
+        };
+        context.Cliente.Add(cliente);
+        await context.SaveChangesAsync();
+
+        ClienteId = cliente.ClienteId;
+
+        var vehiculo = new Vehiculo
+        {
+            ClienteId = cliente.ClienteId,
+            Placa = "ABC123",
+            Marca = "Toyota",
+            Modelo = "Corolla",
+            Anio = 2020,
+            Kilometraje = 100000,
+            Color = "Blanco",
+            Activo = true
+        };
+        context.Vehiculo.Add(vehiculo);
+        await context.SaveChangesAsync();
+
+        VehiculoId = vehiculo.VehiculoId;
+    }
+
+    private static async Task<bool> DockerDisponibleAsync()
+    {
+        try
+        {
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo("docker", "info")
+                {
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }
+            };
+
+            process.Start();
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await process.WaitForExitAsync(timeout.Token);
+            return process.ExitCode == 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}
+
+[CollectionDefinition("MySQL")]
+public sealed class MySqlCollection : ICollectionFixture<MySqlFixture>
+{
+}

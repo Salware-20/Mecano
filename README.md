@@ -38,6 +38,7 @@ El proyecto nace como trabajo académico de **Análisis de Sistemas II** y hoy e
 - [Despliegue](#despliegue)
 - [Bitácora del proyecto](#bitacora)
 - [Limitaciones y deuda técnica](#limitaciones)
+- [Pruebas y calidad](#pruebas)
 - [Convenciones de desarrollo](#convenciones)
 - [Créditos y documentación](#creditos)
 
@@ -139,7 +140,7 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 | Iconos | Bootstrap Icons | `1.13.1` vía CDN |
 | Herramienta EF | `dotnet-ef` | `10.0.12` (tool local) |
 | Despliegue | Self-contained `win-x64` | Configurado para SmarterASP |
-| Pruebas | — | No hay proyecto de tests automatizados |
+| Pruebas | xUnit + Testcontainers.MySql | 84 unitarias y 11 de integración; MySQL 8 efímero |
 
 ### Dependencias NuGet
 
@@ -149,6 +150,17 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.20" />
 <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
 ```
+
+El proyecto de pruebas agrega:
+
+```xml
+<PackageReference Include="xunit" Version="2.9.3" />
+<PackageReference Include="Testcontainers.MySql" Version="4.17.0" />
+<PackageReference Include="Xunit.SkippableFact" Version="1.5.85" />
+<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+```
+
+> **Aviso NuGet:** Pomelo 9.0.0 arrastra `MySqlConnector` 2.4.0, que reporta `NU1902` por [GHSA-473q-m89c-ghf8](https://github.com/advisories/GHSA-473q-m89c-ghf8). La versión corregida es 2.6.1 y el rango de Pomelo la admite, pero no se fuerza aquí para no cambiar el runtime de producción sin una prueba de regresión dedicada.
 
 ### Decisiones de stack
 
@@ -283,6 +295,12 @@ Mecano/
 ├─ wwwroot/
 │  ├─ app.css                    # Tokens “Industrial Clean”, tema claro/oscuro, impresión
 │  └─ js/                        # auth.js, theme.js, whatsapp.js
+├─ tests/
+│  └─ Mecano.Tests/              # xUnit: unitarias + integración con Testcontainers
+│     ├─ Unit/                   # Reglas, horario, formatos, correo y hasher
+│     └─ Integration/            # MySQL 8 efímero y pruebas de CitaService
+├─ .github/
+│  └─ workflows/ci.yml           # Unitarias en Windows; integración con Docker en Linux
 └─ docs/
    └─ PROJECT_STATE.md           # Documento histórico archivado (no es la fuente vigente)
 ```
@@ -298,6 +316,7 @@ Las páginas viven en `Components/Pages` y subcarpetas por módulo. La tabla com
 
 - **.NET SDK 10** (el proyecto apunta a `net10.0`).
 - **MySQL 8.0.41** o una versión 8.x compatible. La conexión se configura con Pomelo.
+- **Docker Desktop** (opcional) para las pruebas de integración con MySQL efímero. Sin Docker, esas pruebas se omiten.
 - **Git** para clonar el repositorio.
 - **`dotnet-ef` 10.0.12** como herramienta local (ya declarada en `dotnet-tools.json`).
 - **Windows x64** si se va a publicar con el `RuntimeIdentifier` actual (`win-x64`). Para desarrollo en Linux/macOS se puede quitar el RID o publicar con el RID correspondiente.
@@ -1067,7 +1086,7 @@ Esta bitácora se reconstruyó el **3 de diciembre de 2026** a partir del histor
 | 2026-10-28 / 30 | Navegación, informe imprimible, transferencia y cancelación | `0c3aace`, `ba0c2ec`, `c71ac67` |
 | 2026-11-02 / 03 | Paginación, confirmación de citas y auditoría con rol; PR #12 y #13 | `c743500`, `bfe5e34`, `0d8b68e`, `6f3a5e8`, `dcf0386` |
 | 2026-11-07 / 10 | Ficha de cliente, comentarios editables y cierre de PR #14 | `dbd2af1`, `7e70bbb`, `c0cd209`, `601215e` |
-| 2026-12-03 | Despliegue en SmarterASP y reescritura de la documentación | Cambios de configuración aún sin commitear |
+| 2026-12-03 | Despliegue en SmarterASP, pruebas automatizadas y reescritura de la documentación | Cambios aún sin commitear |
 
 ### Cronología detallada
 
@@ -1115,9 +1134,11 @@ Se mejora la navegación y la gestión de administradores, se agrega el informe 
 
 Se amplía la ficha del cliente, se permite **editar una vez** los comentarios con auditoría del texto anterior, se mejoran las duraciones y el acceso al perfil del cliente. Se cierra el PR #14 (`Fix-update`), último merge del historial.
 
-#### 2026-12-03 — Despliegue y documentación
+#### 2026-12-03 — Despliegue, pruebas y documentación
 
 Se prepara el despliegue en **SmarterASP**: se persisten las llaves de Data Protection en `App_Data/Keys`, la cookie pasa a `SameAsRequest` y se desactiva `UseHttpsRedirection()` por el hosting HTTP compartido. La cadena de conexión remota queda en `appsettings.json` (pendiente de mover a secretos). Se reescribe este README y se archiva `PROJECT_STATE.md` en `docs/`.
+
+También se agrega `tests/Mecano.Tests` con **84 pruebas unitarias** de reglas, formatos, correo y hashing, y **11 pruebas de integración** de `CitaService` contra MySQL 8 efímero con Testcontainers. Las pruebas de integración se omiten con un motivo claro cuando Docker no está disponible. Se suma un workflow de CI con jobs separados para unitarias (Windows) e integración (Linux con Docker).
 
 ### Decisiones e incidencias relevantes
 
@@ -1160,7 +1181,7 @@ Agregar una entrada por cada cambio relevante o PR mergeado. No reescribir las e
 
 | Tema | Estado actual | Recomendación |
 |---|---|---|
-| Pruebas automatizadas | No hay proyecto de tests ni CI. La validación fue manual y con Playwright en algunos hitos. | Agregar tests unitarios de reglas y de integración para servicios/citas. |
+| Pruebas automatizadas | Hay 84 unitarias y 11 de integración; las de integración se omiten sin Docker. La interfaz sigue sin pruebas E2E y solo `CitaService` tiene cobertura de servicios. | Completar servicios/API y agregar Playwright. |
 | Credenciales en configuración | `appsettings.json` contiene una cadena de conexión de hosting con contraseña real en el árbol de trabajo. | Rotar la contraseña, moverla a user-secrets/variables de entorno y limpiar el historial si se publicó. |
 | Correo del owner hardcodeado | `Auditoria.razor.cs` tiene un correo personal fijo para el reporte `mailto:`. | Moverlo a configuración o al `CorreoNotificaciones` del Admin Global (la consulta ya existe comentada). |
 | Notificaciones | `NotificationService` solo registra en log; no hay SMTP. `NotificacionLog` está preparado pero no se usa para envíos reales. | Integrar un proveedor de correo y persistir el resultado. |
@@ -1178,6 +1199,166 @@ Agregar una entrada por cada cambio relevante o PR mergeado. No reescribir las e
 | Migraciones al arranque | La app necesita permisos DDL y compite si hay varias instancias. | Ejecutar migraciones como paso de despliegue. |
 | Auditoría incompleta | Altas y ediciones de citas, clientes, vehículos y servicios no se auditan; solo los eventos listados. | Extender la auditoría si es un requisito de negocio. |
 | Dependencia de CDN | Bootstrap Icons se carga desde jsDelivr. | Servir los iconos localmente para entornos sin Internet. |
+
+---
+
+<a id="pruebas"></a>
+## Pruebas y calidad
+
+La validación original fue manual: se recorrieron los flujos en el navegador y se usó Playwright de forma puntual durante algunos hitos. En diciembre de 2026 se agregó `tests/Mecano.Tests`, un proyecto **xUnit** que convierte las reglas críticas en pruebas repetibles. La suite no pretende cubrir la interfaz completa; prioriza la lógica donde un error tiene costo real: horarios, solapes, transiciones de estado y auditoría.
+
+### Estrategia por nivel
+
+| Nivel | Alcance | Herramientas | Requisito |
+|---|---|---|---|
+| Unitarias | Reglas puras de dominio, sin base de datos ni reloj real. | xUnit 2.9.3 | Ninguno |
+| Integración | `CitaService` con EF Core, Pomelo, migraciones y auditoría sobre MySQL 8.0.41 efímero. | xUnit + Testcontainers.MySql 4.17.0 | Docker |
+| E2E (futuro) | Flujos Blazor completos: login, agenda, cancelación y vista del mecánico. | Playwright | App + MySQL |
+
+```mermaid
+flowchart LR
+    A[dotnet test] --> B{Categoría}
+    B -->|Unitaria| C[Reglas puras<br/>sin Docker]
+    B -->|Integración| D{Docker disponible}
+    D -->|Sí| E[MySQL 8.0.41<br/>contenedor efímero]
+    D -->|No| F[SKIP con motivo]
+    E --> G[Migraciones reales + seed]
+    G --> H[CitaService + auditoría]
+```
+
+La decisión de usar **MySQL real** y no SQLite o el proveedor en memoria es deliberada: Pomelo traduce `TimeOnly`, `decimal`, índices únicos y borrados de forma distinta; además, las pruebas de integración aplican las **migraciones reales**, no un `EnsureCreated()`. Un proveedor en memoria habría aprobado consultas que MySQL rechaza.
+
+### Cobertura actual
+
+| Archivo | Qué verifica |
+|---|---|
+| `Unit/ReglasCitaTests.cs` | Límite estricto de 24 h para cancelación tardía, un segundo antes/después, cita ya iniciada y combinación de fecha + hora. |
+| `Unit/HorarioAtencionTests.cs` | Apertura 8:00, cierre 18:00, 600 minutos por mecánico y cierre dominical. |
+| `Unit/FormatosTests.cs` | Cédula nacional, DIMEX, pasaporte, teléfono, placa, colones y duraciones legibles. |
+| `Unit/CorreoCorporativoTests.cs` | Normalización de alias, composición de `@mecano.cr`, longitud máxima y patrón permitido. |
+| `Unit/PasswordHasherTests.cs` | Formato salt + hash, salts distintos, verificación correcta/incorrecta y hashes malformados. |
+| `Integration/CitaServiceTests.cs` | Domingo, cierre, mecánico y servicio inactivos, especialidad, solape, cancelación tardía/no tardía y transiciones de estado. |
+
+**Total: 95 pruebas** (84 unitarias + 11 de integración). Las unitarias corren en menos de un segundo; las de integración tardan lo que tarda en arrancar el contenedor (decenas de segundos la primera vez).
+
+### Ejecución local
+
+Requisitos: .NET SDK 10 y, para integración, Docker Desktop en ejecución.
+
+```bash
+# Suite completa (las de integración se omiten si Docker no está disponible)
+dotnet test tests/Mecano.Tests/Mecano.Tests.csproj
+
+# Solo unitarias: rápidas y sin Docker
+dotnet test tests/Mecano.Tests/Mecano.Tests.csproj --filter "Category!=Integration"
+
+# Solo integración: requiere Docker
+dotnet test tests/Mecano.Tests/Mecano.Tests.csproj --filter "Category=Integration"
+```
+
+La salida de una corrida unitaria sana termina así:
+
+```text
+Correctas! - Con error: 0, Superado: 84, Omitido: 0, Total: 84
+```
+
+Las pruebas de integración usan `[SkippableFact]` y `Skip.IfNot`; si el daemon de Docker no responde, aparecen como **omitidas** con un motivo explícito, no como fallos. Eso evita confundir un entorno incompleto con una regresión.
+
+### Ejemplo de prueba
+
+El límite de 24 horas es un buen ejemplo porque combina una regla de negocio con un borde temporal. La prueba fija el “ahora” y verifica el segundo exacto. Fragmento de `Unit/ReglasCitaTests.cs`:
+
+```csharp
+public class ReglasCitaTests
+{
+    private static readonly DateTime Ahora = new(2026, 12, 3, 8, 0, 0);
+
+    [Theory]
+    [InlineData(24, 0, 0, false)]   // exactamente 24 h: todavía no es tardía
+    [InlineData(23, 59, 59, true)]  // un segundo menos: tardía
+    [InlineData(24, 0, 1, false)]   // un segundo más: no es tardía
+    [InlineData(-1, 0, 0, true)]    // la cita ya comenzó
+    public void EsCancelacionTardia_respeta_el_limite_estricto_de_24_horas(
+        int horas, int minutos, int segundos, bool esperado)
+    {
+        var inicio = Ahora.AddHours(horas).AddMinutes(minutos).AddSeconds(segundos);
+
+        Assert.Equal(esperado, ReglasCita.EsCancelacionTardia(inicio, Ahora));
+    }
+}
+```
+
+### Integración con MySQL efímero
+
+`Integration/MySqlFixture.cs` implementa `IAsyncLifetime` y:
+
+1. Comprueba que Docker responda; si no, marca la suite como omitida.
+2. Levanta `mysql:8.0.41` con Testcontainers y una base `mecano_tests` desechable.
+3. Aplica `Database.MigrateAsync()` con las migraciones del proyecto.
+4. Siembra un conjunto mínimo: dos categorías, tres servicios (uno inactivo), tres mecánicos (uno inactivo), un cliente y un vehículo.
+
+Cada prueba crea su propio `MySQLDBContext` con `TestDbContextFactory` y llama a los servicios reales. `FakeAuthenticationStateProvider` simula una sesión sin usuario autenticado para que `AuditoriaService` conserve la identidad que recibe. No se usan credenciales de producción: la contraseña del contenedor es efímera y solo existe mientras dura la prueba.
+
+Los casos sensibles al reloj —cancelación con 23 h y con 25 h— insertan la cita directamente con la fecha y hora calculadas, en lugar de depender de `DateTime.Now` dentro del test. Es una concesión consciente: `CitaService` todavía usa `DateTime.Now`/`DateTime.Today`, y refactorizarlo a `TimeProvider` es una mejora pendiente.
+
+### Integración continua
+
+El workflow vive en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) y separa lo rápido de lo que necesita contenedor:
+
+| Job | Runner | Contenido |
+|---|---|---|
+| `unitarias` | `windows-latest` | Restore, build en `Release` y las 84 pruebas unitarias. Publica el `.trx` como artefacto. |
+| `integracion` | `ubuntu-latest` | Restore/build con RID `linux-x64` y las 11 pruebas contra MySQL. Docker ya está disponible en el runner. |
+
+El proyecto web se publica `self-contained win-x64`. Para el job Linux se pasan `-p:SelfContained=false -p:RuntimeIdentifier=linux-x64`: se compila y prueba el mismo código sin descargar el runtime de Windows. El artefacto de despliegue no cambia.
+
+```yaml
+jobs:
+  unitarias:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/Mecano.Tests/Mecano.Tests.csproj -c Release --filter "Category!=Integration"
+
+  integracion:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: >-
+          dotnet test tests/Mecano.Tests/Mecano.Tests.csproj -c Release
+          -p:SelfContained=false -p:RuntimeIdentifier=linux-x64
+          --filter "Category=Integration"
+```
+
+El archivo completo agrega `restore`/`build` explícitos, `--no-build`, `permissions`, `concurrency` para cancelar corridas viejas y carga de resultados `.trx` con `actions/upload-artifact@v4`.
+
+### Valor para el desarrollo asistido por agentes
+
+Para un agente de código, la suite funciona como un contrato ejecutable: puede cambiar una regla, correr las pruebas y saber si rompió algo sin abrir la aplicación ni reconstruir datos manualmente. Las decisiones que más aportan son:
+
+| Decisión | Valor para un agente |
+|---|---|
+| Reglas puras en `Entidad/Utilidades` | Feedback en segundos, sin Docker ni base de datos. |
+| Integración con MySQL real | Detecta traducciones EF, migraciones y constraints que un mock ocultaría. |
+| `[SkippableFact]` con motivo | Distingue “no hay Docker” de “hay una regresión”. |
+| Filtros por categoría | Permite iterar con la suite rápida y reservar el contenedor para el cierre. |
+| Workflow con jobs separados | El agente recibe una señal clara de qué falló: compilación, reglas o infraestructura. |
+
+### Deuda pendiente de la suite
+
+| Tema | Estado | Siguiente paso |
+|---|---|---|
+| Cobertura de servicios | Solo `CitaService`. | Agregar pruebas de `ClienteService`, `VehiculoService`, `AuthServices` y `AuditoriaService`. |
+| Reloj inyectable | `CitaService` usa `DateTime.Now`/`DateTime.Today`. | Introducir `TimeProvider` y pruebas sin depender de la hora real. |
+| API HTTP | `/api/auth/login` y `/logout` no tienen pruebas. | Usar `WebApplicationFactory` para códigos, cookies y `ReturnUrl`. |
+| E2E | Sin pruebas de interfaz automatizadas. | Playwright para login, agenda y cancelación. |
+| Aviso NuGet | `MySqlConnector` 2.4.0 (transitivo de Pomelo 9.0.0) reporta `NU1902` moderado; 2.6.1 corrige el aviso. | Agregar una referencia directa a 2.6.1, correr la suite completa y desplegar. |
 
 ---
 
@@ -1207,6 +1388,14 @@ Agregar una entrada por cada cambio relevante o PR mergeado. No reescribir las e
 - `AsNoTracking()` en lecturas.
 - Registro de auditoría después de guardar el cambio, salvo en operaciones atómicas donde se usa `AgregarEnContextoAsync`.
 - Las reglas compartidas entre UI y servicio viven en `Entidad/Utilidades` para que no puedan divergir.
+
+### Pruebas
+
+- Cada regla compartida en `Entidad/Utilidades` debe tener al menos una prueba unitaria en `tests/Mecano.Tests/Unit`.
+- Los cambios en `CitaService` deben acompañarse de una prueba de integración; no se reemplaza el `DbContext` por mocks.
+- Las pruebas que necesitan MySQL llevan `[Trait("Category", "Integration")]` para poder filtrarlas.
+- No commitear credenciales reales en fixtures: los contenedores usan credenciales efímeras.
+- Antes de abrir un PR: `dotnet test tests/Mecano.Tests/Mecano.Tests.csproj`.
 
 ### Migraciones
 

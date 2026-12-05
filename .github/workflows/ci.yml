@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [master, Smart]
+  pull_request:
+    branches: [master, Smart]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unitarias:
+    name: Compilación y pruebas unitarias
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restaurar
+        run: dotnet restore tests/Mecano.Tests/Mecano.Tests.csproj
+
+      - name: Compilar
+        run: dotnet build tests/Mecano.Tests/Mecano.Tests.csproj -c Release --no-restore
+
+      - name: Pruebas unitarias
+        run: >-
+          dotnet test tests/Mecano.Tests/Mecano.Tests.csproj
+          -c Release --no-build
+          --filter "Category!=Integration"
+          --logger "trx;LogFileName=unitarias.trx"
+
+      - name: Publicar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-unitarias
+          path: '**/TestResults/*.trx'
+          if-no-files-found: ignore
+
+  integracion:
+    name: Pruebas de integración (MySQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # El proyecto web se publica self-contained win-x64. En el runner Linux se
+      # sobrescribe el RID: se compila y prueba el mismo código sin descargar el
+      # runtime de Windows. El despliegue sigue usando win-x64.
+      - name: Restaurar
+        run: >-
+          dotnet restore tests/Mecano.Tests/Mecano.Tests.csproj
+          -p:SelfContained=false -p:RuntimeIdentifier=linux-x64
+
+      - name: Compilar
+        run: >-
+          dotnet build tests/Mecano.Tests/Mecano.Tests.csproj
+          -c Release --no-restore
+          -p:SelfContained=false -p:RuntimeIdentifier=linux-x64
+
+      - name: Pruebas de integración
+        run: >-
+          dotnet test tests/Mecano.Tests/Mecano.Tests.csproj
+          -c Release --no-build
+          -p:SelfContained=false -p:RuntimeIdentifier=linux-x64
+          --filter "Category=Integration"
+          --logger "trx;LogFileName=integracion.trx"
+
+      - name: Publicar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-integracion
+          path: '**/TestResults/*.trx'
+          if-no-files-found: ignore
