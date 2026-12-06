@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Mecano.Entidad.Clases;
 using Mecano.Entidad.Constantes;
 using Mecano.Entidad.DTOs;
 using Mecano.Entidad.DTOs.Dashboard;
+using Mecano.Entidad.DTOs.Reportes;
 using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
 
@@ -142,6 +144,54 @@ public class DashboardService : IDashboardService
             .ThenBy(c => c.Nombre)
             .ToList();
 
+        // ~~~ Reporte financiero ~~~
+        // Se calcula sobre las mismas citas del período: no hace falta otra consulta.
+        var finalizadas = citas.Where(c => c.Estado == EstadoCita.Finalizado).ToList();
+        var proyectadas = citas
+            .Where(c => c.Estado is EstadoCita.Pendiente or EstadoCita.Confirmado or EstadoCita.EnProceso)
+            .ToList();
+        var canceladas = citas.Where(c => c.Estado == EstadoCita.Cancelado).ToList();
+
+        var ingresosFacturados = finalizadas.Sum(c => c.PrecioAcordado);
+        var ingresosProyectados = proyectadas.Sum(c => c.PrecioAcordado);
+        var montoNoRealizado = canceladas.Sum(c => c.PrecioAcordado);
+
+        var ingresosPorServicio = finalizadas
+            .GroupBy(c => new { c.ServicioId, Nombre = c.Servicio?.Nombre ?? "Sin servicio" })
+            .Select(g => new IngresoPorServicioDTO
+            {
+                ServicioId = g.Key.ServicioId,
+                Nombre = g.Key.Nombre,
+                Citas = g.Count(),
+                Ingresos = g.Sum(c => c.PrecioAcordado)
+            })
+            .OrderByDescending(s => s.Ingresos)
+            .ThenBy(s => s.Nombre)
+            .ToList();
+
+        // Serie continua: los días sin citas finalizadas también aparecen en 0
+        // para que el gráfico no “salte” fechas.
+        var porDia = finalizadas
+            .GroupBy(c => c.Fecha.Date)
+            .ToDictionary(
+                g => g.Key,
+                g => new { Citas = g.Count(), Ingresos = g.Sum(c => c.PrecioAcordado) });
+
+        var dias = Math.Max(0, (hasta - desde).Days + 1);
+        var ingresosPorDia = Enumerable.Range(0, dias)
+            .Select(i => desde.AddDays(i))
+            .Select(fecha =>
+            {
+                var datos = porDia.TryGetValue(fecha, out var valor) ? valor : null;
+                return new IngresoPorDiaDTO
+                {
+                    Fecha = fecha,
+                    Citas = datos?.Citas ?? 0,
+                    Ingresos = datos?.Ingresos ?? 0m
+                };
+            })
+            .ToList();
+
         return new ResumenPeriodoDTO
         {
             Inicio = desde,
@@ -154,8 +204,47 @@ public class DashboardService : IDashboardService
                     Conteo = citas.Count(c => c.Estado == estado)
                 })
                 .ToList(),
-            CargaMecanicos = carga
+            CargaMecanicos = carga,
+            IngresosFacturados = ingresosFacturados,
+            IngresosProyectados = ingresosProyectados,
+            MontoNoRealizado = montoNoRealizado,
+            CitasFacturadas = finalizadas.Count,
+            CitasProyectadas = proyectadas.Count,
+            CitasCanceladas = canceladas.Count,
+            TicketPromedio = finalizadas.Count == 0
+                ? 0m
+                : ingresosFacturados / finalizadas.Count,
+            IngresosPorServicio = ingresosPorServicio,
+            IngresosPorDia = ingresosPorDia
         };
+    }
+
+    public async Task<List<CitaReporteDTO>> ObtenerCitasReporteAsync(DateTime inicio, DateTime fin)
+    {
+        var citas = await _citaService.ObtenerPorRangoAsync(inicio.Date, fin.Date);
+
+        return citas
+            .OrderBy(c => c.Fecha)
+            .ThenBy(c => c.HoraInicio)
+            .Select(c => new CitaReporteDTO
+            {
+                CitaId = c.CitaId,
+                Fecha = c.Fecha,
+                HoraInicio = c.HoraInicio,
+                HoraFin = c.HoraFin,
+                ClienteNombre = c.Cliente?.NombreCompleto ?? string.Empty,
+                VehiculoDescripcion = $"{c.Vehiculo?.Marca} {c.Vehiculo?.Modelo}".Trim(),
+                VehiculoPlaca = c.Vehiculo?.Placa ?? string.Empty,
+                ServicioNombre = c.Servicio?.Nombre ?? string.Empty,
+                MecanicosNombres = string.Join(
+                    ", ",
+                    c.CitaMecanicos
+                        .Select(cm => cm.Mecanico?.Nombre)
+                        .Where(n => !string.IsNullOrWhiteSpace(n))),
+                Estado = c.Estado,
+                PrecioAcordado = c.PrecioAcordado
+            })
+            .ToList();
     }
 
     public async Task<ResumenMecanicoDTO> ObtenerResumenMecanicoAsync(int mecanicoId)

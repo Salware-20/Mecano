@@ -215,6 +215,122 @@ public class CitaServiceTests : IAsyncLifetime
         Assert.Equal("INICIAR_CITA", log.TipoAccion);
     }
 
+    [SkippableFact]
+    public async Task AgendarCita_congela_el_precio_y_el_catalogo_no_lo_reescribe()
+    {
+        Skip.IfNot(_fixture.IsAvailable, _fixture.SkipReason ?? "Docker no disponible.");
+
+        var fecha = ProximoDiaLaboral(DateTime.Today.AddDays(7));
+        var servicio = CrearCitaService();
+
+        var cita = await servicio.AgendarCitaAsync(
+            NuevaCita(fecha, new TimeOnly(10, 0), _fixture.MecanicoFrenosId, _fixture.ServicioFrenosId));
+
+        Assert.Equal(25000m, cita.PrecioAcordado);
+
+        try
+        {
+            // Sube el precio del catálogo: la cita ya agendada debe conservar el suyo.
+            await using (var context = _fixture.CreateContext())
+            {
+                var catalogo = await context.Servicio.FindAsync(_fixture.ServicioFrenosId);
+                Assert.NotNull(catalogo);
+                catalogo!.Precio = 30000m;
+                await context.SaveChangesAsync();
+            }
+
+            var detalle = await servicio.ObtenerDetallePorIdAsync(cita.CitaId);
+            Assert.NotNull(detalle);
+            Assert.Equal(25000m, detalle!.PrecioAcordado);
+            Assert.Equal(30000m, detalle.ServicioPrecio);
+        }
+        finally
+        {
+            // Restaura el catálogo para no contaminar otras pruebas del fixture compartido.
+            await using var context = _fixture.CreateContext();
+            var catalogo = await context.Servicio.FindAsync(_fixture.ServicioFrenosId);
+            if (catalogo is not null)
+            {
+                catalogo.Precio = 25000m;
+                await context.SaveChangesAsync();
+            }
+        }
+    }
+
+    [SkippableFact]
+    public async Task EditarCita_solo_cambia_el_precio_cuando_cambia_el_servicio()
+    {
+        Skip.IfNot(_fixture.IsAvailable, _fixture.SkipReason ?? "Docker no disponible.");
+
+        var fecha = ProximoDiaLaboral(DateTime.Today.AddDays(7));
+        var servicio = CrearCitaService();
+
+        var cita = await servicio.AgendarCitaAsync(
+            NuevaCita(fecha, new TimeOnly(10, 0), _fixture.MecanicoFrenosId, _fixture.ServicioFrenosId));
+
+        var editadaMismoServicio = await servicio.ActualizarCitaAsync(new EditarCitaDTO
+        {
+            Id = cita.CitaId,
+            VehiculoId = _fixture.VehiculoId,
+            ServicioId = _fixture.ServicioFrenosId,
+            NotasAdmin = "Cambio solo de notas"
+        });
+
+        Assert.True(editadaMismoServicio);
+
+        await using (var context = _fixture.CreateContext())
+        {
+            var actual = await context.Cita.FindAsync(cita.CitaId);
+            Assert.NotNull(actual);
+            Assert.Equal(25000m, actual!.PrecioAcordado);
+        }
+
+        var editadaOtroServicio = await servicio.ActualizarCitaAsync(new EditarCitaDTO
+        {
+            Id = cita.CitaId,
+            VehiculoId = _fixture.VehiculoId,
+            ServicioId = _fixture.ServicioMotorId,
+            NotasAdmin = null
+        });
+
+        Assert.True(editadaOtroServicio);
+
+        await using (var context = _fixture.CreateContext())
+        {
+            var actual = await context.Cita.FindAsync(cita.CitaId);
+            Assert.NotNull(actual);
+            Assert.Equal(30000m, actual!.PrecioAcordado);
+        }
+    }
+
+    [SkippableFact]
+    public async Task ReprogramarCita_conserva_el_precio_acordado()
+    {
+        Skip.IfNot(_fixture.IsAvailable, _fixture.SkipReason ?? "Docker no disponible.");
+
+        var fecha = ProximoDiaLaboral(DateTime.Today.AddDays(7));
+        var servicio = CrearCitaService();
+
+        var cita = await servicio.AgendarCitaAsync(
+            NuevaCita(fecha, new TimeOnly(10, 0), _fixture.MecanicoFrenosId, _fixture.ServicioFrenosId));
+
+        var nuevaFecha = ProximoDiaLaboral(fecha.AddDays(1));
+        var reprogramada = await servicio.ReprogramarCitaAsync(new ReprogramarCitaDTO
+        {
+            Id = cita.CitaId,
+            Fecha = nuevaFecha,
+            HoraInicio = new TimeOnly(14, 0),
+            MecanicosIds = new List<int> { _fixture.MecanicoFrenosId }
+        });
+
+        Assert.True(reprogramada);
+
+        await using var context = _fixture.CreateContext();
+        var actual = await context.Cita.FindAsync(cita.CitaId);
+        Assert.NotNull(actual);
+        Assert.Equal(25000m, actual!.PrecioAcordado);
+    }
+
     private async Task LimpiarCitasAsync()
     {
         if (!_fixture.IsAvailable)
@@ -268,6 +384,7 @@ public class CitaServiceTests : IAsyncLifetime
             ClienteId = _fixture.ClienteId,
             VehiculoId = _fixture.VehiculoId,
             ServicioId = _fixture.ServicioFrenosId,
+            PrecioAcordado = 25000m,
             Fecha = fecha,
             HoraInicio = horaInicio,
             HoraFin = horaInicio.AddMinutes(60),

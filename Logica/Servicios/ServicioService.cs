@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Mecano.Data;
 using Mecano.Entidad.Clases;
 using Mecano.Entidad.DTOs;
+using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
 
 namespace Mecano.Logica.Servicios;
@@ -15,11 +16,16 @@ public class ServicioService : IServicioService
 {
     private readonly IDbContextFactory<MySQLDBContext> _factory;
     private readonly ILogger<ServicioService> _logger;
+    private readonly IAuditoriaService _auditoria;
 
-    public ServicioService(IDbContextFactory<MySQLDBContext> factory, ILogger<ServicioService> logger)
+    public ServicioService(
+        IDbContextFactory<MySQLDBContext> factory,
+        ILogger<ServicioService> logger,
+        IAuditoriaService auditoria)
     {
         _factory = factory;
         _logger = logger;
+        _auditoria = auditoria;
     }
 
     public async Task<List<Servicio>> ObtenerTodosActivosAsync()
@@ -178,10 +184,24 @@ public class ServicioService : IServicioService
         servicio.Nombre = dto.Nombre.Trim();
         servicio.Descripcion = dto.Descripcion?.Trim();
         servicio.DuracionMinutos = dto.DuracionMinutos;
+        var precioAnterior = servicio.Precio;
         servicio.Precio = dto.Precio;
         servicio.CategoriaId = dto.CategoriaId;
 
         await context.SaveChangesAsync();
+
+        // El precio del catálogo no reescribe las citas existentes (ya tienen
+        // PrecioAcordado), pero sí conviene dejar rastro de cuándo cambió.
+        if (precioAnterior != servicio.Precio)
+        {
+            await _auditoria.RegistrarAsync(
+                "ACTUALIZAR_PRECIO_SERVICIO",
+                "Servicio",
+                servicio.ServicioId.ToString(),
+                $"Servicio #{servicio.ServicioId} ({servicio.Nombre}): " +
+                $"precio {Formatos.Moneda(precioAnterior)} → {Formatos.Moneda(servicio.Precio)}.");
+        }
+
         return true;
     }
 

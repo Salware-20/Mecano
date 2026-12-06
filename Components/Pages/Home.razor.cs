@@ -119,20 +119,27 @@ public partial class Home : ComponentBase, IDisposable
     private ResumenPeriodoDTO? periodoDatos;
     private bool cargandoPeriodo = true;
     private string? mensajeErrorPeriodo;
+    private bool descargandoCsv;
+    private string? mensajeErrorCsv;
+
+    private (DateTime Inicio, DateTime Fin) RangoActual()
+    {
+        var hoy = DateTime.Today;
+        var lunes = hoy.AddDays(-(((int)hoy.DayOfWeek + 6) % 7)); // semana lun…dom
+        var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
+        return periodo == PeriodoGrafico.Semana
+            ? (lunes, lunes.AddDays(6))
+            : (inicioMes, inicioMes.AddMonths(1).AddDays(-1));
+    }
 
     private async Task CargarPeriodoAsync()
     {
         cargandoPeriodo = true;
         mensajeErrorPeriodo = null;
+        mensajeErrorCsv = null;
         try
         {
-            var hoy = DateTime.Today;
-            var lunes = hoy.AddDays(-(((int)hoy.DayOfWeek + 6) % 7)); // semana lun…dom
-            var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
-            var (inicio, fin) = periodo == PeriodoGrafico.Semana
-                ? (lunes, lunes.AddDays(6))
-                : (inicioMes, inicioMes.AddMonths(1).AddDays(-1));
-
+            var (inicio, fin) = RangoActual();
             periodoDatos = await DashboardService.ObtenerResumenPeriodoAsync(inicio, fin);
         }
         catch (Exception)
@@ -164,6 +171,34 @@ public partial class Home : ComponentBase, IDisposable
         ? string.Empty
         : $"del {periodoDatos.Inicio:dd/MM} al {periodoDatos.Fin:dd/MM}";
 
+    // Descarga las filas del período actual. El CSV se genera en el servidor y
+    // se entrega como blob para que el navegador lo guarde sin recargar la página.
+    private async Task DescargarCsv()
+    {
+        if (descargandoCsv || cargandoPeriodo) return;
+
+        descargandoCsv = true;
+        mensajeErrorCsv = null;
+        try
+        {
+            var (inicio, fin) = RangoActual();
+            var filas = await DashboardService.ObtenerCitasReporteAsync(inicio, fin);
+            var csv = ReporteCsv.Generar(filas);
+            var nombre = $"reporte-financiero-{inicio:yyyyMMdd}-{fin:yyyyMMdd}.csv";
+
+            await JSRuntime.InvokeVoidAsync(
+                "mecanoDescargas.descargarTexto", nombre, csv, "text/csv;charset=utf-8");
+        }
+        catch (Exception)
+        {
+            mensajeErrorCsv = "No se pudo generar el CSV. Intenta de nuevo.";
+        }
+        finally
+        {
+            descargandoCsv = false;
+        }
+    }
+
     private string PorcentajeDe(EstadoConteoDTO conteo) =>
         periodoDatos is null || periodoDatos.TotalCitas == 0
             ? "0"
@@ -173,6 +208,7 @@ public partial class Home : ComponentBase, IDisposable
     // tomados de los tokens --text-secondary / --primary-accent de app.css.
     private string ColorTextoGrafico => Tema.IsDark ? "#94A3B8" : "#64748B";
     private string ColorAcentoGrafico => Tema.IsDark ? "#38BDF8" : "#0284C7";
+    private string ColorIngresoGrafico => Tema.IsDark ? "#4ADE80" : "#16A34A";
 
     // Orden = orden del enum EstadoCita, igual que la lista Conteos (espejo de Formatos.BadgeEstado).
     private static List<string> ColoresDonut =>
@@ -187,6 +223,11 @@ public partial class Home : ComponentBase, IDisposable
 
     private const string JsMinutosLargo =
         "function (m) { m = Math.round(m); if (m <= 0) return '0 minutos'; var h = Math.floor(m / 60), r = m % 60; var ph = h === 1 ? 'hora' : 'horas', pr = r === 1 ? 'minuto' : 'minutos'; if (h > 0 && r > 0) return h + ' ' + ph + ' ' + r + ' ' + pr; return h > 0 ? h + ' ' + ph : r + ' ' + pr; }";
+
+    // Formato de moneda para los ejes del gráfico de ingresos: «₡25.000».
+    // Se hace en JS porque ApexCharts no ejecuta código C# en el navegador.
+    private const string JsMonedaCorto =
+        "function (v) { return '₡' + Math.round(v).toLocaleString('en-US').replace(/,/g, '.'); }";
 
     // Cada tarjeta lleva su propia instancia de opciones (no se pueden compartir).
     private ApexChartOptions<EstadoConteoDTO> OpcionesDonut() => new()
@@ -268,6 +309,40 @@ public partial class Home : ComponentBase, IDisposable
         }
     };
 
+    // Gráfico de ingresos facturados por día. Es de barras verticales y usa
+    // el precio congelado de cada cita finalizada del período.
+    private ApexChartOptions<IngresoPorDiaDTO> OpcionesIngresos() => new()
+    {
+        Chart = new Chart
+        {
+            ForeColor = ColorTextoGrafico,
+            Toolbar = new Toolbar { Show = false }
+        },
+        Theme = new Theme { Mode = Tema.IsDark ? Mode.Dark : Mode.Light },
+        Colors = new List<string> { ColorIngresoGrafico },
+        Legend = new Legend { Show = false },
+        DataLabels = new DataLabels { Enabled = false },
+        Yaxis = new List<YAxis>
+        {
+            new YAxis
+            {
+                Labels = new YAxisLabels { Formatter = JsMonedaCorto }
+            }
+        },
+        Tooltip = new Tooltip
+        {
+            Theme = Tema.IsDark ? Mode.Dark : Mode.Light,
+            Y = new TooltipY { Formatter = JsMonedaCorto }
+        },
+        NoData = new NoData
+        {
+            Text = "Sin citas finalizadas en el período",
+            Align = Align.Center,
+            VerticalAlign = VerticalAlign.Middle,
+            Style = new NoDataStyle { Color = ColorTextoGrafico }
+        }
+    };
+
     // Etiquetas ARIA de los contenedores de los gráficos (el detalle en texto
     // está en la lista/leyenda al lado o debajo, así el dato nunca se pierde).
     private string EtiquetaDonut => periodoDatos is null
@@ -280,6 +355,12 @@ public partial class Home : ComponentBase, IDisposable
         : $"Gráfico de barras horizontales: tiempo asignado por mecánico activo {RangoPeriodo}, " +
           "en minutos presentados como horas y minutos (por ejemplo, 1 hora 30 minutos); " +
           "el detalle de citas y tiempo está bajo el gráfico.";
+
+    private string EtiquetaIngresos => periodoDatos is null
+        ? "Gráfico de ingresos facturados por día"
+        : $"Gráfico de barras verticales: ingresos facturados por día {RangoPeriodo}, " +
+          $"por un total de {Formatos.Moneda(periodoDatos.IngresosFacturados)}; " +
+          "el detalle por servicio está en la tabla adyacente.";
 
     // ~~~ REPORTE DE OCUPACION (impresion del navegador: Guardar como PDF) ~~~
     private async Task ImprimirReporte() => await JSRuntime.InvokeVoidAsync("window.print");

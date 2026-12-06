@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Mecano.Entidad.DTOs;
 using Mecano.Entidad.DTOs.Dashboard;
+using Mecano.Entidad.DTOs.Reportes;
 
 namespace Mecano.Logica.Interfaces;
 
@@ -18,6 +20,13 @@ public interface IDashboardService
     /// mecánico activo, para los gráficos del panel de control.
     /// </summary>
     Task<ResumenPeriodoDTO> ObtenerResumenPeriodoAsync(DateTime inicio, DateTime fin);
+
+    /// <summary>
+    /// Filas del período para el reporte financiero y la exportación CSV. Incluye
+    /// todos los estados y el precio congelado de cada cita; no expone datos
+    /// personales sensibles (cédula, teléfono ni correo).
+    /// </summary>
+    Task<List<CitaReporteDTO>> ObtenerCitasReporteAsync(DateTime inicio, DateTime fin);
 
     /// <summary>
     /// Resumen operativo del propio mecánico para su panel (/mecanico): sus citas de hoy

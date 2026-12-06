@@ -40,7 +40,12 @@ namespace Mecano.Entidad.DTOs
         public int ServicioId { get; set; }
         public string? ServicioNombre { get; set; }
         public int ServicioDuracionMinutos { get; set; }
+
+        /// <summary>Precio actual del catálogo; solo para mostrar opciones de servicio.</summary>
         public decimal ServicioPrecio { get; set; }
+
+        /// <summary>Precio congelado al agendar (o al cambiar de servicio). Base del reporte.</summary>
+        public decimal PrecioAcordado { get; set; }
 
         /// <summary>
         /// El servicio de la cita sigue activo. La UI marca la cita cuando el servicio

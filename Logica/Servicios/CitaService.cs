@@ -144,6 +144,9 @@ public class CitaService : ICitaService
                 ClienteId = dto.ClienteId,
                 VehiculoId = vehiculoId,
                 ServicioId = dto.ServicioId,
+                // Snapshot: el precio queda congelado al agendar. Los cambios
+                // posteriores del catálogo no alteran citas existentes.
+                PrecioAcordado = servicio.Precio,
                 Fecha = dto.Fecha,
                 HoraInicio = dto.HoraInicio,
                 HoraFin = horaFin,
@@ -344,7 +347,10 @@ public class CitaService : ICitaService
                 ServicioId = c.ServicioId,
                 ServicioNombre = c.Servicio != null ? c.Servicio.Nombre : null,
                 ServicioDuracionMinutos = c.Servicio != null ? c.Servicio.DuracionMinutos : 0,
+                // Precio actual del catálogo: lo usa el modal de edición para mostrar
+                // las opciones de servicio. No es el precio congelado de la cita.
                 ServicioPrecio = c.Servicio != null ? c.Servicio.Precio : 0m,
+                PrecioAcordado = c.PrecioAcordado,
                 ServicioActivo = c.Servicio != null && c.Servicio.Activo,
 
                 Mecanicos = c.CitaMecanicos
@@ -418,14 +424,30 @@ public class CitaService : ICitaService
         if (overlapExists)
             throw new AppointmentOverlapException("El mecánico ya tiene otra cita que se solapa con el nuevo horario.");
 
+        var servicioAnteriorId = cita.ServicioId;
+        var precioAnterior = cita.PrecioAcordado;
+
         cita.VehiculoId = dto.VehiculoId;
         cita.ServicioId = dto.ServicioId;
         cita.HoraFin = horaFin;
         cita.NotasAdmin = string.IsNullOrWhiteSpace(dto.NotasAdmin) ? null : dto.NotasAdmin.Trim();
 
+        // El precio congelado solo cambia si la cita cambia de servicio. Editar
+        // vehículo/notas o actualizar el catálogo no altera el precio acordado.
+        if (dto.ServicioId != servicioAnteriorId)
+            cita.PrecioAcordado = servicio.Precio;
+
         await context.SaveChangesAsync();
         _logger.LogInformation("Cita {Id} actualizada (vehículo {VehiculoId}, servicio {ServicioId}).",
             cita.CitaId, dto.VehiculoId, dto.ServicioId);
+
+        await _auditoria.RegistrarAsync(
+            "EDITAR_CITA",
+            "Cita",
+            cita.CitaId.ToString(),
+            $"Cita #{cita.CitaId} editada: servicio {servicioAnteriorId} → {cita.ServicioId}; " +
+            $"precio {Formatos.Moneda(precioAnterior)} → {Formatos.Moneda(cita.PrecioAcordado)}.");
+
         return true;
     }
 

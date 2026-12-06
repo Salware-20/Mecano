@@ -77,7 +77,9 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 
 - KPIs del día: total de citas, desglose por estado, ocupación del taller, mecánicos activos y con citas, clientes y vehículos activos.
 - Gráfico de dona por estado y barras horizontales de carga por mecánico, con conmutador **Semana / Mes**.
-- Informe de ocupación imprimible desde el navegador (Imprimir / Guardar como PDF), con encabezado y estilos de impresión.
+- **Resumen financiero del período**: facturado, proyectado, ticket promedio y no realizado; ingresos por servicio e ingresos por día.
+- Descarga **CSV** del detalle de citas del período (cliente, vehículo, servicio, mecánicos, estado y precio acordado).
+- Informe del taller imprimible desde el navegador (Imprimir / Guardar como PDF), con encabezado, ocupación y finanzas, y estilos de impresión.
 - La ocupación se calcula por **minutos-mecánico**: una cita con dos mecánicos ocupa a dos personas.
 
 ### Agenda semanal
@@ -95,7 +97,8 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 
 - Listado con filtros por rango de fechas, mecánico, estado y búsqueda por cliente o placa; paginación.
 - Ficha con datos del cliente, vehículo, servicio, mecánicos y notas internas.
-- Edición de vehículo, servicio y notas.
+- **Precio acordado congelado** al agendar; el cambio posterior del catálogo no reescribe la cita.
+- Edición de vehículo, servicio y notas; el precio solo se actualiza si cambia el servicio.
 - Reprogramación de fecha, hora y mecánicos, revalidando horario y solapes.
 - Transiciones de estado con reglas por rol.
 - Advertencia de **cancelación tardía** cuando faltan menos de 24 horas.
@@ -107,7 +110,8 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 - Identificación por **Nacional, DIMEX o Pasaporte**, normalizada por tipo.
 - CRUD de vehículos con kilometraje, color, notas e historial de citas.
 - Transferencia de vehículo a otro cliente, bloqueada si hay citas futuras activas.
-- CRUD de categorías y servicios con precio en colones, duración legible y baja lógica.
+- CRUD de categorías y servicios con precio de catálogo en colones, duración legible y baja lógica.
+- El precio del catálogo es la fuente para citas nuevas; las citas existentes conservan su **precio acordado**.
 - CRUD de mecánicos con especialidad, correo corporativo, contraseña y motivo de desactivación.
 - Gestión de staff por parte del Administrador Global.
 
@@ -140,7 +144,7 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 | Iconos | Bootstrap Icons | `1.13.1` vía CDN |
 | Herramienta EF | `dotnet-ef` | `10.0.12` (tool local) |
 | Despliegue | Self-contained `win-x64` | Configurado para SmarterASP |
-| Pruebas | xUnit + Testcontainers.MySql | 84 unitarias y 11 de integración; MySQL 8 efímero |
+| Pruebas | xUnit + Testcontainers.MySql | 91 unitarias y 14 de integración; MySQL 8 efímero |
 
 ### Dependencias NuGet
 
@@ -654,8 +658,8 @@ Requiere estar autenticado. Elimina la cookie y devuelve `200`.
 | `Cliente` | `ClienteId` | Cédula, tipo, nombre, teléfono, correo, dirección, fecha de registro, activo | No tiene login. Índice único compuesto `(CedulaIdentidad, TipoIdentificacion)`. |
 | `Vehiculo` | `VehiculoId` | `ClienteId`, placa, marca, modelo, año, kilometraje, color, notas, activo | Placa única. `ClienteId` es opcional para permitir la transferencia. |
 | `Categoria` | `CategoriaId` | Nombre, descripción | Agrupa servicios y especialidades de mecánicos. Sin borrado lógico propio. |
-| `Servicio` | `ServicioId` | Nombre, descripción, precio, duración, activo, `CategoriaId` | Precio `decimal(10,2)`; duración en minutos. |
-| `Cita` | `CitaId` | Cliente, vehículo, servicio, fecha, hora inicio/fin, estado, notas, fecha de creación | El estado inicial es `Pendiente`. `HoraFin` se calcula con la duración del servicio. |
+| `Servicio` | `ServicioId` | Nombre, descripción, **precio de catálogo**, duración, activo, `CategoriaId` | Precio `decimal(10,2)`; duración en minutos. El precio solo se copia a citas nuevas. |
+| `Cita` | `CitaId` | Cliente, vehículo, servicio, **precio acordado**, fecha, hora inicio/fin, estado, notas, fecha de creación | El estado inicial es `Pendiente`. `PrecioAcordado` es una instantánea del precio al agendar. `HoraFin` se calcula con la duración del servicio. |
 | `CitaMecanico` | `(CitaId, MecanicoId)` | — | Tabla de unión N:M; permite varios mecánicos por cita. |
 | `Comentario` | `ComentarioId` | Cliente, texto, fecha/hora, autor, tipo de autor, `EditadoEn` | `EditadoEn` nulo = nunca editado; una sola edición permitida. |
 | `NotificacionLog` | `NotificacionLogId` | Cita, destinatario, asunto, cuerpo, fecha, enviado | Estructura preparada; el envío real no está implementado. |
@@ -725,6 +729,7 @@ erDiagram
         int ClienteId FK
         int VehiculoId FK
         int ServicioId FK
+        decimal PrecioAcordado
         datetime Fecha
         time HoraInicio
         time HoraFin
@@ -789,12 +794,14 @@ erDiagram
 - Índice en `AuditoriaLog(FechaHora)`.
 - Índice compuesto en `AuditoriaLog(EntidadAfectada, EntidadId)`.
 - Índice en `Comentario(ClienteId)`.
+- Índice compuesto en `Cita(Fecha, Estado)`: acelera los reportes por período y estado.
 
 ### Invariantes de almacenamiento
 
 - `Cliente.CedulaIdentidad` y `Cliente.Telefono` se guardan **solo con dígitos**.
 - `Vehiculo.Placa` se guarda en **mayúsculas y sin guiones** (`ABC123`); el formato legible (`ABC-123`) es de presentación.
-- `Servicio.Precio` se guarda como `decimal(10,2)` y se presenta en colones.
+- `Servicio.Precio` se guarda como `decimal(10,2)` y se presenta en colones; es el precio **de catálogo**.
+- `Cita.PrecioAcordado` se guarda como `decimal(10,2)` y es una **instantánea** del precio del servicio al agendar (o al cambiar de servicio). No se recalcula al leer la cita.
 - `Cita.Fecha` es una fecha local; `HoraInicio` y `HoraFin` son `TimeOnly`. `FechaCreacion` se guarda en UTC.
 - `Comentario.AutorNombre` es una **instantánea** del nombre del autor; no se resuelve luego por ID.
 
@@ -811,7 +818,7 @@ erDiagram
 - En el día actual, la hora de inicio debe ser posterior a la hora actual.
 - `HoraFin = HoraInicio + Servicio.DuracionMinutos`.
 - La cita debe terminar **a más tardar a las 18:00**.
-- La duración y el precio salen del servicio; no se escriben a mano en la cita.
+- La duración sale del servicio; el precio se copia al agendar y queda congelado en `Cita.PrecioAcordado`.
 
 ### 2. Solapes y mecánicos
 
@@ -888,7 +895,9 @@ Pendiente ──► Confirmado ──► EnProceso ──► Finalizado
 - Los correos de staff se componen como `<alias>@mecano.cr`; el dominio es fijo y el alias se normaliza.
 - La unicidad de correo se valida en el servicio contra administradores y mecánicos.
 
-### 8. Precios y duraciones
+### 8. Precios, duraciones y reporte financiero
+
+#### Formato
 
 - Los precios se presentan en **colones costarricenses** con formato fijo: punto de miles, coma decimal y decimales dinámicos.
   - `35000` → `₡35.000`
@@ -897,6 +906,48 @@ Pendiente ──► Confirmado ──► EnProceso ──► Finalizado
   - `90` → `1 hora 30 minutos`
   - `45` → `45 minutos`
   - `120` → `2 horas`
+
+#### Precio acordado (snapshot)
+
+```mermaid
+flowchart LR
+    S[Servicio.Precio<br/>catálogo actual] -->|al agendar| C[Cita.PrecioAcordado<br/>precio congelado]
+    S -.->|cambio posterior| X[No reescribe citas existentes]
+    C --> R[Reporte financiero]
+```
+
+| Momento | Efecto sobre `Cita.PrecioAcordado` |
+|---|---|
+| Agendar la cita | Se copia `Servicio.Precio` actual. |
+| Cambiar el servicio de la cita | Se copia el precio actual del nuevo servicio. |
+| Reprogramar fecha, hora o mecánicos | **No cambia**. |
+| Cambiar vehículo o notas | **No cambia**. |
+| Actualizar el precio del catálogo | **No cambia** en citas existentes. |
+| Finalizar, cancelar o desactivar el servicio | **No cambia**. |
+
+- El precio se congela **por cita**, no por servicio: dos citas del mismo servicio pueden tener precios distintos si se agendaron antes y después de un cambio de catálogo.
+- Varios mecánicos en una cita **no multiplican** el precio; la cita tiene un solo servicio y un solo `PrecioAcordado`.
+- La ficha muestra el precio acordado y, si difiere, el precio actual del catálogo como referencia.
+- Los mensajes de WhatsApp usan el precio acordado, no el precio vivo del catálogo.
+- Al cambiar el precio de un servicio se registra `ACTUALIZAR_PRECIO_SERVICIO` en auditoría con el valor anterior y el nuevo.
+- Las citas creadas **antes** de la migración se rellenaron con el precio actual del servicio. Es una aproximación: el sistema no guardaba historial de precios y no es posible reconstruir el valor exacto de cada cita antigua.
+
+#### Reglas del reporte
+
+| Métrica | Cálculo |
+|---|---|
+| **Facturado** | Suma de `PrecioAcordado` de citas `Finalizado` del período. |
+| **Proyectado** | Suma de `PrecioAcordado` de citas `Pendiente`, `Confirmado` y `EnProceso`. |
+| **No realizado** | Suma de `PrecioAcordado` de citas `Cancelado`. |
+| **Ticket promedio** | Facturado / cantidad de citas finalizadas; `0` si no hay finalizadas. |
+| **Ingresos por servicio** | Agrupación de citas finalizadas por `ServicioId`, ordenada de mayor a menor. |
+| **Ingresos por día** | Agrupación de citas finalizadas por `Cita.Fecha`; los días sin ingresos aparecen en `0`. |
+
+- El período se toma por **`Cita.Fecha`** (fecha del servicio), no por fecha de creación ni de finalización.
+- `Finalizado` significa **trabajo terminado**, no pago recibido. El sistema no registra pagos, facturas, IVA, descuentos, abonos ni moneda extranjera; por eso el reporte habla de **facturado/estimado**, no de cobrado.
+- Las canceladas se muestran como **no realizado** y no suman al facturado.
+- El CSV incluye **todas** las citas del período (todos los estados) con su precio acordado, para poder conciliar el detalle contra los totales.
+- El reporte es visible para el rol **Administrador** en el dashboard (`/`). El mecánico sigue sin ver precios.
 
 ### 9. Bajas lógicas
 
@@ -1140,6 +1191,12 @@ Se prepara el despliegue en **SmarterASP**: se persisten las llaves de Data Prot
 
 También se agrega `tests/Mecano.Tests` con **84 pruebas unitarias** de reglas, formatos, correo y hashing, y **11 pruebas de integración** de `CitaService` contra MySQL 8 efímero con Testcontainers. Las pruebas de integración se omiten con un motivo claro cuando Docker no está disponible. Se suma un workflow de CI con jobs separados para unitarias (Windows) e integración (Linux con Docker).
 
+#### 2026-12-04 — Precio acordado y reporte financiero
+
+Se corrige el modelo económico: antes cada lectura de una cita usaba el `Servicio.Precio` actual, por lo que un cambio de catálogo reescribía el pasado de todas las citas. Se agrega `Cita.PrecioAcordado` (`decimal(10,2)`), se congela al agendar, solo se actualiza al cambiar de servicio y se conserva al reprogramar. La migración rellena las citas existentes con el precio actual del servicio y crea el índice `Cita(Fecha, Estado)`.
+
+El dashboard suma un **resumen financiero** por período: facturado, proyectado, ticket promedio, no realizado, ingresos por servicio e ingresos por día, con nota explícita de que no representa cobros. Se agrega descarga **CSV** del detalle, se ajusta el informe imprimible y se audita `ACTUALIZAR_PRECIO_SERVICIO`. La suite crece a **91 unitarias y 14 de integración** (105 en total), incluyendo pruebas del snapshot, del cambio de servicio, de la reprogramación y del CSV.
+
 ### Decisiones e incidencias relevantes
 
 | Tema | Decisión / incidencia | Referencia |
@@ -1181,7 +1238,8 @@ Agregar una entrada por cada cambio relevante o PR mergeado. No reescribir las e
 
 | Tema | Estado actual | Recomendación |
 |---|---|---|
-| Pruebas automatizadas | Hay 84 unitarias y 11 de integración; las de integración se omiten sin Docker. La interfaz sigue sin pruebas E2E y solo `CitaService` tiene cobertura de servicios. | Completar servicios/API y agregar Playwright. |
+| Pruebas automatizadas | Hay 91 unitarias y 14 de integración; las de integración se omiten sin Docker. La interfaz sigue sin pruebas E2E y solo `CitaService` tiene cobertura de servicios. | Completar servicios/API y agregar Playwright. |
+| Reporte financiero sin pagos | `Finalizado` no significa cobrado: no hay pagos, facturas, IVA, descuentos, abonos ni historial de precios anterior a la migración. El reporte es de **facturado/estimado** y el backfill de citas viejas es aproximado. | Agregar `Pagado`/`FechaPago` y un historial de precios si se necesita contabilidad real. |
 | Credenciales en configuración | `appsettings.json` contiene una cadena de conexión de hosting con contraseña real en el árbol de trabajo. | Rotar la contraseña, moverla a user-secrets/variables de entorno y limpiar el historial si se publicó. |
 | Correo del owner hardcodeado | `Auditoria.razor.cs` tiene un correo personal fijo para el reporte `mailto:`. | Moverlo a configuración o al `CorreoNotificaciones` del Admin Global (la consulta ya existe comentada). |
 | Notificaciones | `NotificationService` solo registra en log; no hay SMTP. `NotificacionLog` está preparado pero no se usa para envíos reales. | Integrar un proveedor de correo y persistir el resultado. |
@@ -1197,7 +1255,7 @@ Agregar una entrada por cada cambio relevante o PR mergeado. No reescribir las e
 | Cultura de `InputNumber` | El precio se muestra en formato es-CR fijo, pero `InputNumber` parsea con la cultura del circuito. Un servidor con `en-US` puede rechazar `35000,50`. | Agregar localización de requests o un parser explícito. |
 | TLS | El despliegue actual es HTTP compartido; la cookie no lleva `Secure`. | Migrar a HTTPS y activar `UseHttpsRedirection`. |
 | Migraciones al arranque | La app necesita permisos DDL y compite si hay varias instancias. | Ejecutar migraciones como paso de despliegue. |
-| Auditoría incompleta | Altas y ediciones de citas, clientes, vehículos y servicios no se auditan; solo los eventos listados. | Extender la auditoría si es un requisito de negocio. |
+| Auditoría incompleta | Las altas de citas, clientes, vehículos y servicios no se auditan; las ediciones de cita y los cambios de precio de servicio sí. | Extender la auditoría si es un requisito de negocio. |
 | Dependencia de CDN | Bootstrap Icons se carga desde jsDelivr. | Servir los iconos localmente para entornos sin Internet. |
 
 ---
@@ -1205,7 +1263,7 @@ Agregar una entrada por cada cambio relevante o PR mergeado. No reescribir las e
 <a id="pruebas"></a>
 ## Pruebas y calidad
 
-La validación original fue manual: se recorrieron los flujos en el navegador y se usó Playwright de forma puntual durante algunos hitos. En diciembre de 2026 se agregó `tests/Mecano.Tests`, un proyecto **xUnit** que convierte las reglas críticas en pruebas repetibles. La suite no pretende cubrir la interfaz completa; prioriza la lógica donde un error tiene costo real: horarios, solapes, transiciones de estado y auditoría.
+La validación original fue manual: se recorrieron los flujos en el navegador y se usó Playwright de forma puntual durante algunos hitos. En diciembre de 2026 se agregó `tests/Mecano.Tests`, un proyecto **xUnit** que convierte las reglas críticas en pruebas repetibles. La suite no pretende cubrir la interfaz completa; prioriza la lógica donde un error tiene costo real: horarios, solapes, transiciones de estado, precio acordado, CSV y auditoría.
 
 ### Estrategia por nivel
 
@@ -1237,9 +1295,10 @@ La decisión de usar **MySQL real** y no SQLite o el proveedor en memoria es del
 | `Unit/FormatosTests.cs` | Cédula nacional, DIMEX, pasaporte, teléfono, placa, colones y duraciones legibles. |
 | `Unit/CorreoCorporativoTests.cs` | Normalización de alias, composición de `@mecano.cr`, longitud máxima y patrón permitido. |
 | `Unit/PasswordHasherTests.cs` | Formato salt + hash, salts distintos, verificación correcta/incorrecta y hashes malformados. |
-| `Integration/CitaServiceTests.cs` | Domingo, cierre, mecánico y servicio inactivos, especialidad, solape, cancelación tardía/no tardía y transiciones de estado. |
+| `Unit/ReporteCsvTests.cs` | Encabezado, una fila por cita, fechas/horas, escape de punto y coma/comillas/saltos, neutralización de fórmulas y CSV vacío. |
+| `Integration/CitaServiceTests.cs` | Domingo, cierre, mecánico y servicio inactivos, especialidad, solape, cancelación tardía/no tardía, transiciones de estado, congelamiento del precio, cambio de precio al cambiar de servicio y conservación al reprogramar. |
 
-**Total: 95 pruebas** (84 unitarias + 11 de integración). Las unitarias corren en menos de un segundo; las de integración tardan lo que tarda en arrancar el contenedor (decenas de segundos la primera vez).
+**Total: 105 pruebas** (91 unitarias + 14 de integración). Las unitarias corren en menos de un segundo; las de integración tardan lo que tarda en arrancar el contenedor (decenas de segundos la primera vez).
 
 ### Ejecución local
 
@@ -1259,7 +1318,7 @@ dotnet test tests/Mecano.Tests/Mecano.Tests.csproj --filter "Category=Integratio
 La salida de una corrida unitaria sana termina así:
 
 ```text
-Correctas! - Con error: 0, Superado: 84, Omitido: 0, Total: 84
+Correctas! - Con error: 0, Superado: 91, Omitido: 0, Total: 91
 ```
 
 Las pruebas de integración usan `[SkippableFact]` y `Skip.IfNot`; si el daemon de Docker no responde, aparecen como **omitidas** con un motivo explícito, no como fallos. Eso evita confundir un entorno incompleto con una regresión.
@@ -1307,8 +1366,8 @@ El workflow vive en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) y sep
 
 | Job | Runner | Contenido |
 |---|---|---|
-| `unitarias` | `windows-latest` | Restore, build en `Release` y las 84 pruebas unitarias. Publica el `.trx` como artefacto. |
-| `integracion` | `ubuntu-latest` | Restore/build con RID `linux-x64` y las 11 pruebas contra MySQL. Docker ya está disponible en el runner. |
+| `unitarias` | `windows-latest` | Restore, build en `Release` y las 91 pruebas unitarias. Publica el `.trx` como artefacto. |
+| `integracion` | `ubuntu-latest` | Restore/build con RID `linux-x64` y las 14 pruebas contra MySQL. Docker ya está disponible en el runner. |
 
 El proyecto web se publica `self-contained win-x64`. Para el job Linux se pasan `-p:SelfContained=false -p:RuntimeIdentifier=linux-x64`: se compila y prueba el mismo código sin descargar el runtime de Windows. El artefacto de despliegue no cambia.
 

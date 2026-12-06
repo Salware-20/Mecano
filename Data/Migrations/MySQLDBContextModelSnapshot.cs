@@ -171,6 +171,9 @@ namespace Mecano.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
 
+                    b.Property<decimal>("PrecioAcordado")
+                        .HasColumnType("decimal(10,2)");
+
                     b.Property<int>("ServicioId")
                         .HasColumnType("int");
 
@@ -184,6 +187,8 @@ namespace Mecano.Data.Migrations
                     b.HasIndex("ServicioId");
 
                     b.HasIndex("VehiculoId");
+
+                    b.HasIndex("Fecha", "Estado");
 
                     b.ToTable("Cita");
                 });

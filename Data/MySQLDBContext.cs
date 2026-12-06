@@ -90,6 +90,10 @@ namespace Mecano.Data
                 .HasForeignKey(nl => nl.CitaId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // Reportes: rango de fechas + estado (dashboard y reporte financiero).
+            modelBuilder.Entity<Cita>()
+                .HasIndex(c => new { c.Fecha, c.Estado });
+
             // Auditoría: consultas por fecha y por entidad afectada.
             modelBuilder.Entity<AuditoriaLog>()
                 .HasIndex(l => l.FechaHora);
