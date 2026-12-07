@@ -38,12 +38,18 @@ namespace Mecano.Entidad.Clases
         // Relación N:M: una cita puede tener varios mecánicos de la misma especialidad.
         public ICollection<CitaMecanico> CitaMecanicos { get; set; } = new List<CitaMecanico>();
 
+        /// <summary>
+        /// Repuestos asociados a la cita. Cada línea conserva su propio costo y precio
+        /// congelados y decide si se cobra al cliente.
+        /// </summary>
+        public ICollection<CitaRepuesto> Repuestos { get; } = new List<CitaRepuesto>();
+
         public DateTime Fecha { get; set; }
         public TimeOnly HoraInicio { get; set; }
         public TimeOnly HoraFin { get; set; }
         
         public EstadoCita Estado { get; set; } = EstadoCita.Pendiente;
-        public DateTime FechaCreacion { get; set; } = DateTime.UtcNow;
+        public DateTime FechaCreacion { get; set; }
         
         [MaxLength(1000)]
         public string? NotasAdmin { get; set; }

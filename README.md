@@ -8,7 +8,7 @@
 [![MySQL](https://img.shields.io/badge/MySQL-8.0.41-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
 [![Estado](https://img.shields.io/badge/estado-MVP%20funcional-2ea44f)](#que-es-mecano)
 
-**Mecano** permite operar un taller mecánico desde el navegador: registrar clientes y vehículos, administrar el catálogo de servicios, agendar citas con uno o varios mecánicos, seguir el estado de cada trabajo, consultar los indicadores del día y revisar la auditoría de las acciones sensibles.
+**Mecano** permite operar un taller mecánico desde el navegador: registrar clientes y vehículos, administrar el catálogo de servicios y repuestos, controlar existencias, agendar citas con uno o varios mecánicos, seguir el estado de cada trabajo, consultar los indicadores del día y revisar la auditoría de las acciones sensibles.
 
 Los **clientes no tienen cuenta**. El personal del taller es quien agenda y gestiona; la comunicación con el cliente se resuelve con mensajes prellenados de WhatsApp o correo. La aplicación está pensada para dos roles internos: **Administrador** y **Mecánico**, con un **Administrador Global** que administra al resto del personal y la auditoría.
 
@@ -77,8 +77,8 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 
 - KPIs del día: total de citas, desglose por estado, ocupación del taller, mecánicos activos y con citas, clientes y vehículos activos.
 - Gráfico de dona por estado y barras horizontales de carga por mecánico, con conmutador **Semana / Mes**.
-- **Resumen financiero del período**: facturado, proyectado, ticket promedio y no realizado; ingresos por servicio e ingresos por día.
-- Descarga **CSV** del detalle de citas del período (cliente, vehículo, servicio, mecánicos, estado y precio acordado).
+- **Resumen financiero del período**: facturado, proyectado, ticket promedio, no realizado, repuestos cobrados, costo de repuestos, utilidad bruta y margen; ingresos por servicio, ingresos por día y utilidad por repuesto.
+- Descarga **CSV** del detalle de citas del período (cliente, vehículo, servicio, mecánicos, estado, precio acordado, repuestos, costo y utilidad).
 - Informe del taller imprimible desde el navegador (Imprimir / Guardar como PDF), con encabezado, ocupación y finanzas, y estilos de impresión.
 - La ocupación se calcula por **minutos-mecánico**: una cita con dos mecánicos ocupa a dos personas.
 
@@ -98,20 +98,26 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 - Listado con filtros por rango de fechas, mecánico, estado y búsqueda por cliente o placa; paginación.
 - Ficha con datos del cliente, vehículo, servicio, mecánicos y notas internas.
 - **Precio acordado congelado** al agendar; el cambio posterior del catálogo no reescribe la cita.
+- **Repuestos por cita** con cantidad, precio y costo congelados por línea; cada línea decide si se cobra aparte o queda incluida en el precio acordado.
+- Al asignar un repuesto se descuenta stock; al quitarlo o cancelar la cita, las existencias vuelven al inventario.
 - Edición de vehículo, servicio y notas; el precio solo se actualiza si cambia el servicio.
 - Reprogramación de fecha, hora y mecánicos, revalidando horario y solapes.
 - Transiciones de estado con reglas por rol.
 - Advertencia de **cancelación tardía** cuando faltan menos de 24 horas.
 - Vista recortada para el mecánico: solo sus citas, sin precio, sin datos personales del cliente y sin notas administrativas.
 
-### Clientes, vehículos y catálogo
+### Clientes, vehículos, catálogo e inventario
 
 - CRUD de clientes con búsqueda, paginación y panel expandible de vehículos y citas.
 - Identificación por **Nacional, DIMEX o Pasaporte**, normalizada por tipo.
 - CRUD de vehículos con kilometraje, color, notas e historial de citas.
 - Transferencia de vehículo a otro cliente, bloqueada si hay citas futuras activas.
 - CRUD de categorías y servicios con precio de catálogo en colones, duración legible y baja lógica.
+- **Catálogo de repuestos** con código único opcional, costo, precio de venta, stock actual, stock mínimo y baja lógica.
+- **Control de existencias** con descuento automático al asociar repuestos a una cita, devolución al quitarlos o cancelar, y ajustes manuales auditados con motivo.
 - El precio del catálogo es la fuente para citas nuevas; las citas existentes conservan su **precio acordado**.
+- Los repuestos de una cita conservan el **costo y precio vigentes al agregarlos**; los cambios posteriores del catálogo no reescriben el historial.
+- La administración ve costo, precio y utilidad; el mecánico solo ve el nombre, código y cantidad de los repuestos que debe instalar.
 - CRUD de mecánicos con especialidad, correo corporativo, contraseña y motivo de desactivación.
 - Gestión de staff por parte del Administrador Global.
 
@@ -144,7 +150,7 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 | Iconos | Bootstrap Icons | `1.13.1` vía CDN |
 | Herramienta EF | `dotnet-ef` | `10.0.12` (tool local) |
 | Despliegue | Self-contained `win-x64` | Configurado para SmarterASP |
-| Pruebas | xUnit + Testcontainers.MySql | 91 unitarias y 14 de integración; MySQL 8 efímero |
+| Pruebas | xUnit + Testcontainers.MySql | 99 unitarias y 14 de integración; MySQL 8 efímero |
 
 ### Dependencias NuGet
 
@@ -258,7 +264,7 @@ sequenceDiagram
 - **`IDbContextFactory<MySQLDBContext>` en lugar de un `DbContext` scoped**: los circuitos de Blazor Server son de larga vida; crear un contexto por operación evita contextos compartidos entre usuarios y fugas de memoria.
 - **DTOs en la UI**: las páginas no exponen entidades directamente. Hay proyecciones específicas para administración y para el mecánico (por ejemplo, `CitaListaMecanicoDTO` no incluye cédula, teléfono, correo ni notas administrativas).
 - **Validación en dos capas**: DataAnnotations en los DTOs para la UI y guardas en los servicios como última barrera ante llamadas directas o datos manipulados.
-- **Reglas compartidas en `Entidad/Utilidades`**: `HorarioAtencion`, `ReglasCita`, `Formatos`, `CorreoCorporativo` y `Patrones` evitan duplicar umbrales y formatos entre UI y servicios.
+- **Reglas compartidas en `Entidad/Utilidades`**: `HorarioAtencion`, `ReglasCita`, `Formatos`, `CorreoCorporativo`, `Patrones` y `Reloj` evitan duplicar umbrales, formatos y decisiones de tiempo entre UI y servicios.
 - **Un `ThemeState` scoped por circuito** para que el cambio de tema re-renderice los gráficos ApexCharts, coordinado con `localStorage` mediante `theme.js`.
 - **Auditoría con snapshots**: `AuditoriaLog` guarda el nombre y el rol del actor en el momento del evento, no solo su ID.
 
@@ -276,32 +282,33 @@ Mecano/
 ├─ Properties/launchSettings.json# Perfiles http (5023) y https (7274)
 ├─ dotnet-tools.json             # Manifiesto local de dotnet-ef 10.0.12
 ├─ Entidad/
-│  ├─ Clases/                    # 11 entidades EF Core
+│  ├─ Clases/                    # 13 entidades EF Core
 │  ├─ Constantes/                # Roles, TipoIdentificacion, FiltroActivo, TipoAutorComentario
-│  ├─ DTOs/                      # 47 modelos de lectura/escritura por caso de uso
+│  ├─ DTOs/                      # 58 modelos de lectura/escritura por caso de uso
 │  ├─ Excepciones/               # InactiveMechanic, InactiveService, AppointmentOverlap
-│  └─ Utilidades/                # Formatos, HorarioAtencion, ReglasCita, CorreoCorporativo, Patrones
+│  └─ Utilidades/                # Formatos, HorarioAtencion, ReglasCita, CorreoCorporativo, Patrones, Reloj
 ├─ Data/
 │  ├─ MySQLDBContext.cs          # DbSets, relaciones, índices y borrados
+│  ├─ MySQLDBContextFactory.cs   # Fábrica design-time para dotnet ef
 │  ├─ DbSeeder.cs                # Migraciones + datos demo + Admin Global
-│  └─ Migrations/                # Baseline + 2 migraciones incrementales
+│  └─ Migrations/                # Baseline + 4 migraciones incrementales
 ├─ Logica/
-│  ├─ Interfaces/                # 13 contratos de servicio
-│  ├─ Servicios/                 # 13 servicios + CustomAuthenticationStateProvider
+│  ├─ Interfaces/                # 15 contratos de servicio
+│  ├─ Servicios/                 # 16 servicios + CustomAuthenticationStateProvider
 │  └─ Utilidades/                # PasswordHasher (PBKDF2-SHA256)
 ├─ Endpoints/
 │  └─ AuthEndpoints.cs           # POST /api/auth/login y /api/auth/logout
 ├─ Components/
 │  ├─ App.razor / Routes.razor
 │  ├─ Layout/                    # MainLayout, LoginLayout, NavMenu, ReconnectModal
-│  ├─ Pages/                     # 19 páginas (ver tabla de rutas)
+│  ├─ Pages/                     # 20 páginas (ver tabla de rutas)
 │  └─ Shared/                    # RedirectToLogin, TransicionCita, ThemeState, VehiculoFormModal
 ├─ wwwroot/
 │  ├─ app.css                    # Tokens “Industrial Clean”, tema claro/oscuro, impresión
 │  └─ js/                        # auth.js, theme.js, whatsapp.js
 ├─ tests/
 │  └─ Mecano.Tests/              # xUnit: unitarias + integración con Testcontainers
-│     ├─ Unit/                   # Reglas, horario, formatos, correo y hasher
+│     ├─ Unit/                   # Reglas, horario, formatos, correo, hasher, reloj y rentabilidad
 │     └─ Integration/            # MySQL 8 efímero y pruebas de CitaService
 ├─ .github/
 │  └─ workflows/ci.yml           # Unitarias en Windows; integración con Docker en Linux
@@ -309,7 +316,7 @@ Mecano/
    └─ PROJECT_STATE.md           # Documento histórico archivado (no es la fuente vigente)
 ```
 
-### Las 19 páginas
+### Las 20 páginas
 
 Las páginas viven en `Components/Pages` y subcarpetas por módulo. La tabla completa, con ruta y autorización, está en [Rutas y módulos](#rutas).
 
@@ -406,7 +413,7 @@ export ConnectionStrings__DefaultConnection="server=TU_HOST;port=3306;database=T
 | Clave | Efecto |
 |---|---|
 | `ResetOnStartup` | Si es `true`, **elimina la base** antes de migrar. Solo se permite en `Development`; el seeder lanza una excepción si se intenta en otro entorno. |
-| `SeedDemoData` | Si es `true` y la tabla `Categorias` está vacía, siembra categorías, servicios, mecánicos, clientes, vehículos y 53 citas. Si se omite, el valor por defecto es `true` en Development y `false` en el resto. |
+| `SeedDemoData` | Si es `true` y la tabla `Categorias` está vacía, siembra categorías, servicios, repuestos, mecánicos, clientes, vehículos y 53 citas. Si se omite, el valor por defecto es `true` en Development y `false` en el resto. |
 
 El **Administrador Global** se asegura en cada arranque, aunque el seed demo esté desactivado. Sus credenciales se pueden sobreescribir:
 
@@ -415,7 +422,26 @@ dotnet user-secrets set "Seed:GlobalAdmin:Email" "admin@tu-dominio.cr"
 dotnet user-secrets set "Seed:GlobalAdmin:Password" "UNA_CLAVE_LARGA_Y_UNICA"
 ```
 
-### 4. Data Protection
+### 4. Zona horaria del taller
+
+La aplicación no usa la hora del navegador ni la del servidor para decidir “hoy”: el reloj de negocio se resuelve con la zona horaria configurada.
+
+```json
+{
+  "ZonaHoraria": "America/Costa_Rica"
+}
+```
+
+| Clave | Efecto |
+|---|---|
+| `ZonaHoraria` | Identificador IANA (o de Windows) de la zona del taller. Si se omite, se usa `America/Costa_Rica`. Si el identificador no existe en el servidor, el arranque falla con un mensaje explícito en lugar de caer a la hora del host. |
+
+- Se puede sobrescribir con la variable de entorno `ZonaHoraria`.
+- Afecta la fecha de “hoy” para agendar, los sellos de creación/auditoría y la etiqueta de zona de los reportes.
+- `Cita.Fecha`, `HoraInicio` y `HoraFin` son hora de pared del taller: no se convierten a UTC al guardar ni al leer.
+- En reportes, las marcas de tiempo usan 12 horas con segundos y cultura `es-CR` (`06/12/2026 02:40:30 p. m.`); los horarios de agenda conservan `hh:mm tt` sin segundos.
+
+### 5. Data Protection
 
 `Program.cs` persiste las llaves de Data Protection en:
 
@@ -425,19 +451,23 @@ App_Data/Keys/
 
 Eso evita que las cookies de autenticación se invaliden cuando el proceso se recicla o el hosting reinicia la aplicación. La carpeta debe ser **persistente y escribible** en producción. No debe versionarse: agregar `App_Data/` al `.gitignore` si se genera localmente.
 
-### 5. Migraciones
+### 6. Migraciones
 
 La aplicación ejecuta `Database.MigrateAsync()` al arrancar. Para trabajar con migraciones manualmente:
 
 ```bash
-dotnet ef migrations add NombreDelCambio
+dotnet ef migrations add NombreDelCambio --output-dir Data/Migrations
 dotnet ef database update
 ```
 
-El historial actual es un **baseline** (`20261025052645_InitialCreate`) más dos migraciones incrementales:
+La fábrica design-time (`Data/MySQLDBContextFactory.cs`) usa `MECANO_DESIGN_CONNECTION` o una cadena ficticia, de modo que `dotnet ef` no necesita leer `appsettings.json` ni una base real para generar la migración.
+
+El historial actual es un **baseline** (`20261025052645_InitialCreate`) más cuatro migraciones incrementales:
 
 - `20261103175908_AgregarRolUsuarioAuditoria`
 - `20261108042248_AgregarEdicionComentario`
+- `20261205011821_AgregarPrecioAcordadoCita`
+- `20261206162654_AgregarRepuestosStock`
 
 ---
 
@@ -486,6 +516,7 @@ Con `DatabaseSettings:SeedDemoData` activo y la base vacía, el seeder crea:
 
 - 4 categorías: Frenos, Motor, Suspensión y Mantenimiento General.
 - 8 servicios con precios en colones y duraciones entre 30 y 120 minutos.
+- 8 repuestos de demostración (frenos, motor, suspensión, eléctrico y accesorios) con código, costo, precio, stock y mínimo.
 - 5 mecánicos (4 activos y 1 inactivo).
 - 3 clientes y 5 vehículos.
 - 53 citas: 3 base y 50 de demostración, distribuidas entre días pasados, el día actual y días futuros, con los cinco estados.
@@ -505,7 +536,8 @@ Con `DatabaseSettings:SeedDemoData` activo y la base vacía, el seeder crea:
 
 ### Qué se puede probar
 
-- Entrar como Administrador Global y revisar `/`, `/agendar`, `/citas`, `/clientes`, `/categorias`, `/mecanicos`, `/administradores` y `/auditoria`.
+- Entrar como Administrador Global y revisar `/`, `/agendar`, `/citas`, `/clientes`, `/categorias`, `/repuestos`, `/mecanicos`, `/administradores` y `/auditoria`.
+- Agregar repuestos a una cita finalizada o activa, cambiar cantidades y verificar el descuento/devolución de stock y la utilidad en `/`.
 - Entrar como un mecánico y revisar `/mecanico`, `/mecanico/citas`, `/perfil` y la ficha de una cita asignada.
 - Desactivar un mecánico y comprobar que sus citas siguen visibles con badge `Inactivo` y que se pueden reasignar.
 - Cancelar una cita con menos de 24 horas y verificar el evento `CANCELAR_CITA_TARDIA` en auditoría.
@@ -545,6 +577,8 @@ El claim `NameIdentifier` guarda el ID del administrador o del mecánico. El cla
 | CRUD de vehículos | Sí | Sí | No |
 | Transferir vehículo | Sí | Sí | No |
 | CRUD de categorías y servicios | Sí | Sí | No |
+| Catálogo y stock de repuestos | Sí | Sí | No |
+| Ver repuestos de una cita | Sí | Sí | Solo nombre, código y cantidad |
 | CRUD de mecánicos | Sí | Sí | No |
 | Gestionar staff | Sí | No | No |
 | Ver auditoría | Sí | No | No |
@@ -589,6 +623,7 @@ options.AddPolicy("AdminGlobal", policy =>
 | `/vehiculos/{Id:int}` | `VehiculoDetalle.razor` | Administrador | Ficha, historial, edición, reporte y transferencia. |
 | `/categorias` | `Categorias.razor` | Administrador | CRUD de categorías. |
 | `/categorias/{Id:int}` | `CategoriaDetalle.razor` | Administrador | Servicios de la categoría y su estado. |
+| `/repuestos` | `Repuestos.razor` | Administrador | Catálogo, existencias, ajustes de stock y bajas lógicas. |
 | `/mecanicos` | `Mecanicos.razor` | Administrador | CRUD de mecánicos. |
 | `/mecanico` | `PanelMecanico.razor` | Mecánico | KPIs y carga semanal propios. |
 | `/mecanico/citas` | `MisCitas.razor` | Mecánico | Agenda paginada solo de sus citas. |
@@ -659,8 +694,10 @@ Requiere estar autenticado. Elimina la cookie y devuelve `200`.
 | `Vehiculo` | `VehiculoId` | `ClienteId`, placa, marca, modelo, año, kilometraje, color, notas, activo | Placa única. `ClienteId` es opcional para permitir la transferencia. |
 | `Categoria` | `CategoriaId` | Nombre, descripción | Agrupa servicios y especialidades de mecánicos. Sin borrado lógico propio. |
 | `Servicio` | `ServicioId` | Nombre, descripción, **precio de catálogo**, duración, activo, `CategoriaId` | Precio `decimal(10,2)`; duración en minutos. El precio solo se copia a citas nuevas. |
+| `Repuesto` | `RepuestoId` | Nombre, código único opcional, descripción, **costo**, **precio de venta**, stock, stock mínimo, activo | Costo y precio `decimal(10,2)`. La baja es lógica; un repuesto con historial no se borra. |
 | `Cita` | `CitaId` | Cliente, vehículo, servicio, **precio acordado**, fecha, hora inicio/fin, estado, notas, fecha de creación | El estado inicial es `Pendiente`. `PrecioAcordado` es una instantánea del precio al agendar. `HoraFin` se calcula con la duración del servicio. |
 | `CitaMecanico` | `(CitaId, MecanicoId)` | — | Tabla de unión N:M; permite varios mecánicos por cita. |
+| `CitaRepuesto` | `CitaRepuestoId` | Cita, repuesto, cantidad, **precio unitario**, **costo unitario**, `CobrarAlCliente`, fecha de agregado | Instantánea de costo/precio por línea. `CitaId + RepuestoId` es único: agregar el mismo repuesto acumula cantidad. |
 | `Comentario` | `ComentarioId` | Cliente, texto, fecha/hora, autor, tipo de autor, `EditadoEn` | `EditadoEn` nulo = nunca editado; una sola edición permitida. |
 | `NotificacionLog` | `NotificacionLogId` | Cita, destinatario, asunto, cuerpo, fecha, enviado | Estructura preparada; el envío real no está implementado. |
 | `AuditoriaLog` | `Id` (long) | Fecha/hora, tipo de acción, usuario, rol, entidad, ID de entidad, detalles | Snapshots del actor. Índices por fecha y por entidad. |
@@ -674,6 +711,8 @@ erDiagram
     CLIENTE ||--o{ COMENTARIO : recibe
     VEHICULO ||--o{ CITA : participa
     SERVICIO ||--o{ CITA : define
+    REPUESTO ||--o{ CITA_REPUESTO : usa
+    CITA ||--o{ CITA_REPUESTO : incluye
     CATEGORIA ||--o{ SERVICIO : agrupa
     CATEGORIA ||--o{ MECANICO : especialidad
     CITA ||--o{ CITA_MECANICO : asigna
@@ -710,6 +749,17 @@ erDiagram
         bool Activo
     }
 
+    REPUESTO {
+        int RepuestoId PK
+        string Nombre
+        string Codigo
+        decimal Costo
+        decimal PrecioVenta
+        int Stock
+        int StockMinimo
+        bool Activo
+    }
+
     CATEGORIA {
         int CategoriaId PK
         string Nombre
@@ -735,6 +785,16 @@ erDiagram
         time HoraFin
         string Estado
         string NotasAdmin
+    }
+
+    CITA_REPUESTO {
+        int CitaRepuestoId PK
+        int CitaId FK
+        int RepuestoId FK
+        int Cantidad
+        decimal PrecioUnitario
+        decimal CostoUnitario
+        bool CobrarAlCliente
     }
 
     CITA_MECANICO {
@@ -785,12 +845,17 @@ erDiagram
 | `Categoria → Mecanico` | `Mecanico.EspecialidadId` | `Restrict` |
 | `Cita → CitaMecanico` | `CitaMecanico.CitaId` | `Cascade` |
 | `Mecanico → CitaMecanico` | `CitaMecanico.MecanicoId` | `Restrict` |
+| `Cita → CitaRepuesto` | `CitaRepuesto.CitaId` | `Cascade` |
+| `Repuesto → CitaRepuesto` | `CitaRepuesto.RepuestoId` | `Restrict`; impide borrar un repuesto con historial |
 | `Cita → NotificacionLog` | `NotificacionLog.CitaId` | `Cascade` |
 
 ### Índices
 
 - **Único** en `Cliente(CedulaIdentidad, TipoIdentificacion)`: la identidad es única dentro de su tipo de documento.
 - **Único** en `Vehiculo(Placa)`.
+- **Único** en `Repuesto(Codigo)`: el código es opcional; MySQL permite varios `NULL`.
+- **Único** en `CitaRepuesto(CitaId, RepuestoId)`: una cita acumula cantidades en una sola línea por repuesto.
+- Índice en `Repuesto(Activo)`.
 - Índice en `AuditoriaLog(FechaHora)`.
 - Índice compuesto en `AuditoriaLog(EntidadAfectada, EntidadId)`.
 - Índice en `Comentario(ClienteId)`.
@@ -801,8 +866,10 @@ erDiagram
 - `Cliente.CedulaIdentidad` y `Cliente.Telefono` se guardan **solo con dígitos**.
 - `Vehiculo.Placa` se guarda en **mayúsculas y sin guiones** (`ABC123`); el formato legible (`ABC-123`) es de presentación.
 - `Servicio.Precio` se guarda como `decimal(10,2)` y se presenta en colones; es el precio **de catálogo**.
+- `Repuesto.Costo` y `Repuesto.PrecioVenta` se guardan como `decimal(10,2)`. `Stock` nunca debe quedar negativo: las salidas usan una actualización condicional.
 - `Cita.PrecioAcordado` se guarda como `decimal(10,2)` y es una **instantánea** del precio del servicio al agendar (o al cambiar de servicio). No se recalcula al leer la cita.
-- `Cita.Fecha` es una fecha local; `HoraInicio` y `HoraFin` son `TimeOnly`. `FechaCreacion` se guarda en UTC.
+- `CitaRepuesto.PrecioUnitario` y `CitaRepuesto.CostoUnitario` son **instantáneas** tomadas del catálogo al agregar la línea; no se recalculan si el catálogo cambia después.
+- `Cita.Fecha` es una fecha local; `HoraInicio` y `HoraFin` son `TimeOnly` de pared del taller. Los sellos como `Cita.FechaCreacion`, `Repuesto.FechaCreacion` y `AuditoriaLog.FechaHora` usan la hora local del taller provista por `IReloj`, no UTC.
 - `Comentario.AutorNombre` es una **instantánea** del nombre del autor; no se resuelve luego por ID.
 
 ---
@@ -895,7 +962,7 @@ Pendiente ──► Confirmado ──► EnProceso ──► Finalizado
 - Los correos de staff se componen como `<alias>@mecano.cr`; el dominio es fijo y el alias se normaliza.
 - La unicidad de correo se valida en el servicio contra administradores y mecánicos.
 
-### 8. Precios, duraciones y reporte financiero
+### 8. Precios, duraciones, repuestos y rentabilidad
 
 #### Formato
 
@@ -906,6 +973,7 @@ Pendiente ──► Confirmado ──► EnProceso ──► Finalizado
   - `90` → `1 hora 30 minutos`
   - `45` → `45 minutos`
   - `120` → `2 horas`
+- Las **marcas de tiempo** de reportes usan 12 horas con segundos (`dd/MM/yyyy hh:mm:ss tt`) y la zona del taller: `06/12/2026 02:40:30 p. m.` Los **horarios de agenda** conservan `hh:mm tt`, sin segundos.
 
 #### Precio acordado (snapshot)
 
@@ -931,32 +999,84 @@ flowchart LR
 - Los mensajes de WhatsApp usan el precio acordado, no el precio vivo del catálogo.
 - Al cambiar el precio de un servicio se registra `ACTUALIZAR_PRECIO_SERVICIO` en auditoría con el valor anterior y el nuevo.
 - Las citas creadas **antes** de la migración se rellenaron con el precio actual del servicio. Es una aproximación: el sistema no guardaba historial de precios y no es posible reconstruir el valor exacto de cada cita antigua.
+- `PrecioAcordado` cubre el **servicio/mano de obra**; los repuestos se guardan en líneas aparte. Los repuestos incluidos (`CobrarAlCliente = false`) se consideran parte de ese precio y **no se suman otra vez** al facturado.
+
+#### Repuestos, stock y cobro
+
+El catálogo de repuestos es independiente del catálogo de servicios. Cada repuesto tiene costo de compra, precio de venta, existencias y un mínimo para resaltarlo como **bajo stock**. El mecánico no ve costos ni precios: solo nombre, código y cantidad a instalar.
+
+```mermaid
+flowchart LR
+    R[Repuesto<br/>costo y precio de catálogo] -->|agregar a la cita| CR[CitaRepuesto<br/>snapshot por línea]
+    CR -->|descuenta| S[Stock actual]
+    S -->|quitar, reducir o cancelar| D[Devolución al inventario]
+    CR -->|CobrarAlCliente = true| F[Total facturado]
+    CR -->|costo de todas las líneas| U[Utilidad bruta]
+```
+
+| Acción | Efecto en stock | Efecto en la línea |
+|---|---|---|
+| Agregar un repuesto | Descuenta la cantidad; falla si no hay existencias suficientes. | Crea la línea con precio y costo actuales. Si ya existía, **acumula cantidad** y conserva el snapshot original. |
+| Aumentar la cantidad | Descuenta la diferencia. | Actualiza `Cantidad`; no cambia precio ni costo. |
+| Reducir la cantidad | Devuelve la diferencia. | Actualiza `Cantidad`. |
+| Quitar la línea | Devuelve toda la cantidad. | Elimina la línea y deja el movimiento en auditoría. |
+| Cancelar la cita | Devuelve todas las líneas. | Las líneas se conservan para el historial, pero la cita ya no es editable. |
+| Finalizar la cita | No devuelve nada: los repuestos quedaron consumidos. | Las líneas quedan congeladas para el reporte. |
+
+- Las salidas usan una actualización condicional (`Stock >= cantidad`) dentro de una transacción; el stock **no puede quedar negativo**.
+- El ajuste manual de inventario exige un motivo, acepta cantidades positivas o negativas y registra `AJUSTAR_STOCK_REPUESTO` en auditoría.
+- La baja de un repuesto es **lógica** (`Activo = false`): deja de ofrecerse en citas nuevas, pero las líneas históricas y sus costos se conservan.
+- Un repuesto asignado a una cita no se puede borrar físicamente (`Restrict`).
+
+**Regla de cobro:** por defecto `CobrarAlCliente = false`. Eso significa que el repuesto está **incluido en el precio acordado** del servicio: no aumenta el ingreso, pero su costo sí reduce la utilidad. Solo las líneas marcadas para cobrar aparte suman al total facturado.
+
+| Caso | ¿Suma al facturado? | ¿Reduce la utilidad? |
+|---|---|---|
+| Repuesto incluido en el precio acordado | No | Sí, por su costo |
+| Repuesto marcado «Cobrar al cliente» | Sí, por `Cantidad × PrecioUnitario` | Sí, por su costo |
+| Repuesto con precio de venta `0` (obsequio) | No | Sí, por su costo |
+| Repuesto agregado y luego retirado | No | No, la línea desaparece y el stock vuelve |
+
+```text
+Total facturado   = PrecioAcordado + Σ(Cantidad × PrecioUnitario de líneas cobradas)
+Costo de repuestos = Σ(Cantidad × CostoUnitario de todas las líneas)
+Utilidad bruta     = Total facturado − Costo de repuestos
+Margen bruto       = Utilidad bruta ÷ Total facturado × 100
+```
+
+> La utilidad bruta es una estimación operativa: **no descuenta mano de obra, alquileres, servicios, impuestos ni gastos generales**. No es utilidad neta.
 
 #### Reglas del reporte
 
 | Métrica | Cálculo |
 |---|---|
-| **Facturado** | Suma de `PrecioAcordado` de citas `Finalizado` del período. |
-| **Proyectado** | Suma de `PrecioAcordado` de citas `Pendiente`, `Confirmado` y `EnProceso`. |
-| **No realizado** | Suma de `PrecioAcordado` de citas `Cancelado`. |
+| **Facturado** | Suma de `PrecioAcordado` más los repuestos cobrados de las citas `Finalizado` del período. |
+| **Proyectado** | Misma suma para citas `Pendiente`, `Confirmado` y `EnProceso`. |
+| **No realizado** | Misma suma para citas `Cancelado`. |
 | **Ticket promedio** | Facturado / cantidad de citas finalizadas; `0` si no hay finalizadas. |
-| **Ingresos por servicio** | Agrupación de citas finalizadas por `ServicioId`, ordenada de mayor a menor. |
+| **Repuestos cobrados** | Suma de `Cantidad × PrecioUnitario` de las líneas con `CobrarAlCliente = true` en citas finalizadas. |
+| **Costo de repuestos** | Suma de `Cantidad × CostoUnitario` de **todas** las líneas de citas finalizadas, se cobren o no. |
+| **Utilidad bruta** | Facturado − costo de repuestos. |
+| **Margen bruto** | Utilidad bruta / facturado × 100; `0` si no hay facturado. |
+| **Ingresos por servicio** | Agrupación de citas finalizadas por `ServicioId`; incluye el servicio y los repuestos cobrados, ordenada de mayor a menor. |
 | **Ingresos por día** | Agrupación de citas finalizadas por `Cita.Fecha`; los días sin ingresos aparecen en `0`. |
+| **Utilidad por repuesto** | Agrupación de líneas de citas finalizadas por repuesto: cantidad, cobrado, costo y `Utilidad = Cobrado − Costo`. |
 
 - El período se toma por **`Cita.Fecha`** (fecha del servicio), no por fecha de creación ni de finalización.
 - `Finalizado` significa **trabajo terminado**, no pago recibido. El sistema no registra pagos, facturas, IVA, descuentos, abonos ni moneda extranjera; por eso el reporte habla de **facturado/estimado**, no de cobrado.
-- Las canceladas se muestran como **no realizado** y no suman al facturado.
-- El CSV incluye **todas** las citas del período (todos los estados) con su precio acordado, para poder conciliar el detalle contra los totales.
-- El reporte es visible para el rol **Administrador** en el dashboard (`/`). El mecánico sigue sin ver precios.
+- Las canceladas se muestran como **no realizado** y no suman al facturado. Si se devolvieron repuestos al cancelar, su costo tampoco se descuenta de la utilidad del período.
+- El CSV incluye **todas** las citas del período (todos los estados) con precio acordado, detalle de repuestos, repuestos cobrados, costo, total facturado y utilidad, para poder conciliar el detalle contra los totales.
+- El reporte es visible para el rol **Administrador** en el dashboard (`/`). El mecánico sigue sin ver precios ni costos; en la ficha de su cita solo ve los repuestos a instalar.
 
 ### 9. Bajas lógicas
 
-- Clientes, vehículos, mecánicos, administradores y servicios usan `Activo` como baja lógica.
+- Clientes, vehículos, mecánicos, administradores, servicios y repuestos usan `Activo` como baja lógica.
 - Al desactivar un **cliente**, sus vehículos activos pasan también a inactivos; el historial de citas se conserva.
 - Un cliente inactivo puede seguir apareciendo en el agendado con advertencia visual (contrato heredado); no se bloquea la creación de la cita.
 - Un **vehículo** inactivo conserva su historial. La transferencia a otro cliente se bloquea si tiene citas futuras activas y, al transferirlo, se reactiva.
 - Un **mecánico** inactivo no se puede asignar a citas nuevas; sus citas existentes se muestran con badge y se pueden reasignar. La desactivación exige un motivo.
 - Un **servicio** inactivo no se puede agendar; las citas existentes muestran la insignia “Servicio inactivo”.
+- Un **repuesto** inactivo no se puede agregar a citas nuevas; las líneas existentes conservan su nombre, costo y precio congelados.
 - Un **administrador** no puede desactivar su propia cuenta ni al Administrador Global. El borrado definitivo se bloquea si tiene auditorías registradas.
 - Las sesiones de usuarios desactivados se invalidan en la siguiente revalidación (cada 10 minutos).
 
@@ -1042,6 +1162,14 @@ Eventos registrados actualmente:
 | `ELIMINAR_COMENTARIO` | Comentario | Borrado; guarda el texto eliminado. |
 | `DESACTIVAR_CLIENTE` / `REACTIVAR_CLIENTE` | Cliente | Baja lógica y reactivación. |
 | `DESACTIVAR_VEHICULO` / `REACTIVAR_VEHICULO` | Vehículo | Baja lógica y reactivación. |
+| `CREAR_REPUESTO` / `EDITAR_REPUESTO` | Repuesto | Alta y edición de costo, precio y mínimo. |
+| `DESACTIVAR_REPUESTO` / `REACTIVAR_REPUESTO` | Repuesto | Baja lógica y reactivación. |
+| `AJUSTAR_STOCK_REPUESTO` | Repuesto | Ajuste manual con motivo; guarda stock anterior y nuevo. |
+| `AGREGAR_REPUESTO_CITA` | Cita | Alta o acumulación de una línea; descuenta stock. |
+| `ACTUALIZAR_CANTIDAD_REPUESTO_CITA` | Cita | Cambio de cantidad; descuenta o devuelve la diferencia. |
+| `ACTUALIZAR_COBRO_REPUESTO_CITA` | Cita | Cambio de `CobrarAlCliente`. |
+| `QUITAR_REPUESTO_CITA` | Cita | Baja de la línea; devuelve stock. |
+| `ACTUALIZAR_PRECIO_SERVICIO` | Servicio | Cambio del precio de catálogo; guarda valor anterior y nuevo. |
 | `DESACTIVAR_ADMIN` / `REACTIVAR_ADMIN` | Administrador | Gestión de staff. |
 
 Cada registro guarda fecha/hora, tipo de acción, `UsuarioId`, `UsuarioNombre`, `UsuarioRol`, entidad afectada, ID de entidad y detalles. El visor `/auditoria` permite filtrar por rango de fechas, acción y usuario, y exportar hasta 50 registros por `mailto:` al correo de notificaciones del Administrador Global.
@@ -1086,8 +1214,12 @@ El resultado en `publish/` incluye el runtime, por lo que el servidor no necesit
    DatabaseSettings__SeedDemoData=false
    ```
 5. Mantener `DatabaseSettings__ResetOnStartup=false`.
-6. Asegurar que `App_Data/Keys/` exista y sea escribible para conservar las cookies entre reciclajes.
-7. Verificar que el usuario MySQL tenga permisos de migración en el primer arranque (o ejecutar `dotnet ef database update` antes de publicar).
+6. Configurar la zona horaria del taller (si no es Costa Rica):
+   ```text
+   ZonaHoraria=America/Costa_Rica
+   ```
+7. Asegurar que `App_Data/Keys/` exista y sea escribible para conservar las cookies entre reciclajes.
+8. Verificar que el usuario MySQL tenga permisos de migración en el primer arranque (o ejecutar `dotnet ef database update` antes de publicar).
 
 ### Particularidades del despliegue actual
 
@@ -1103,6 +1235,7 @@ El resultado en `publish/` incluye el runtime, por lo que el servidor no necesit
 - [ ] `Seed:GlobalAdmin:Password` cambiado.
 - [ ] `DatabaseSettings:SeedDemoData=false`.
 - [ ] `DatabaseSettings:ResetOnStartup=false`.
+- [ ] `ZonaHoraria` verificada en el servidor (por defecto `America/Costa_Rica`).
 - [ ] HTTPS habilitado (o proxy con TLS) y cookie `Secure` cuando sea posible.
 - [ ] `App_Data/Keys` persistente y con backup.
 - [ ] Copias de seguridad de MySQL.
@@ -1197,6 +1330,14 @@ Se corrige el modelo económico: antes cada lectura de una cita usaba el `Servic
 
 El dashboard suma un **resumen financiero** por período: facturado, proyectado, ticket promedio, no realizado, ingresos por servicio e ingresos por día, con nota explícita de que no representa cobros. Se agrega descarga **CSV** del detalle, se ajusta el informe imprimible y se audita `ACTUALIZAR_PRECIO_SERVICIO`. La suite crece a **91 unitarias y 14 de integración** (105 en total), incluyendo pruebas del snapshot, del cambio de servicio, de la reprogramación y del CSV.
 
+#### 2026-12-06 — Repuestos, stock, rentabilidad y reloj del taller
+
+Se incorpora el inventario: entidades `Repuesto` y `CitaRepuesto`, catálogo `/repuestos`, snapshot de costo/precio por línea, `CobrarAlCliente` con valor inicial `false`, descuento y devolución automática de stock, ajustes auditados y baja lógica. La migración `20261206162654_AgregarRepuestosStock` crea ambas tablas sin alterar las existentes.
+
+La ficha de cita permite agregar, cambiar cantidad y quitar repuestos; el mecánico solo ve nombre, código y cantidad. El dashboard, el informe imprimible y el CSV suman repuestos cobrados, costo, total facturado, utilidad bruta, margen y utilidad por repuesto. Se aclara que se trata de utilidad bruta: no descuenta mano de obra ni gastos generales.
+
+También se centraliza el tiempo en `IReloj`/`RelojTaller`, con zona configurable (`ZonaHoraria`, por defecto `America/Costa_Rica`) y fallo explícito si el identificador no existe. Las marcas de tiempo de reportes pasan a 12 horas con segundos; los horarios de agenda siguen sin segundos. La suite queda en **99 unitarias y 14 de integración** (113 en total), con pruebas de reloj, formato y cálculos de rentabilidad.
+
 ### Decisiones e incidencias relevantes
 
 | Tema | Decisión / incidencia | Referencia |
@@ -1205,6 +1346,8 @@ El dashboard suma un **resumen financiero** por período: facturado, proyectado,
 | FullCalendar | Se reemplaza por un tablero Blazor propio para controlar mecánicos, horarios, chips y leyenda sin depender del calendario externo. | `a0c3eba` |
 | Migraciones | Se consolida un baseline y se elimina el historial disperso; el arranque aplica `MigrateAsync()`. | `18ce007` |
 | N:M Cita–Mecánico | Se crea `CitaMecanico` con PK compuesta y backfill de las citas existentes. | `4707ca5` |
+| Repuestos por cita | `CitaRepuesto` guarda snapshot de costo/precio; `CobrarAlCliente` inicia en `false` para incluirlos en el precio acordado. | `CitaRepuesto.cs`, migración `AgregarRepuestosStock` |
+| Reloj del taller | La zona se configura en `ZonaHoraria`; `IReloj` evita depender de la hora del servidor o del navegador. | `Program.cs`, `Reloj.cs` |
 | `401` del login convertido en `400` | `UseStatusCodePagesWithReExecute` re-ejecutaba el `401` contra `/not-found` y Blazor intentaba leer el POST como formulario. Se excluyen `/api/*` y se registra `UseRouting()` explícito. | `c9e0f01`, `Program.cs` |
 | `ReturnUrl` | El login siempre iba a `/`; ahora respeta solo rutas locales y rechaza `//` y `/\` para evitar open redirects. | `c9e0f01` |
 | `[EmailAddress]` en campos opcionales | Rechazaba la cadena vacía e impedía borrar el correo de notificaciones. Se reemplaza por `[RegularExpression]` que acepta vacío. | `56e5851`, `2a052b3` |
@@ -1238,8 +1381,10 @@ Agregar una entrada por cada cambio relevante o PR mergeado. No reescribir las e
 
 | Tema | Estado actual | Recomendación |
 |---|---|---|
-| Pruebas automatizadas | Hay 91 unitarias y 14 de integración; las de integración se omiten sin Docker. La interfaz sigue sin pruebas E2E y solo `CitaService` tiene cobertura de servicios. | Completar servicios/API y agregar Playwright. |
-| Reporte financiero sin pagos | `Finalizado` no significa cobrado: no hay pagos, facturas, IVA, descuentos, abonos ni historial de precios anterior a la migración. El reporte es de **facturado/estimado** y el backfill de citas viejas es aproximado. | Agregar `Pagado`/`FechaPago` y un historial de precios si se necesita contabilidad real. |
+| Pruebas automatizadas | Hay 99 unitarias y 14 de integración; las de integración se omiten sin Docker. La interfaz sigue sin pruebas E2E y solo `CitaService` tiene cobertura de servicios. | Completar servicios/API y agregar Playwright. |
+| Reporte financiero sin pagos | `Finalizado` no significa cobrado: no hay pagos, facturas, IVA, descuentos, abonos ni historial de precios anterior a la migración. La **utilidad bruta** solo resta el costo de repuestos: no descuenta mano de obra ni gastos generales. | Agregar `Pagado`/`FechaPago`, costos operativos e historial de precios si se necesita contabilidad real. |
+| Inventario sin compras ni proveedores | El stock se ajusta a mano o por el uso en citas; no hay órdenes de compra, recepciones, proveedores ni costo promedio ponderado. | Integrar compras y un método de costeo si el taller lo requiere. |
+| Stock reservado desde ya | Asignar un repuesto a una cita futura descuenta existencias de inmediato; cancelar o quitar la línea las devuelve. No hay reservas parciales ni sugerencias automáticas de reposición. | Separar stock físico/reservado y generar alertas de compra. |
 | Credenciales en configuración | `appsettings.json` contiene una cadena de conexión de hosting con contraseña real en el árbol de trabajo. | Rotar la contraseña, moverla a user-secrets/variables de entorno y limpiar el historial si se publicó. |
 | Correo del owner hardcodeado | `Auditoria.razor.cs` tiene un correo personal fijo para el reporte `mailto:`. | Moverlo a configuración o al `CorreoNotificaciones` del Admin Global (la consulta ya existe comentada). |
 | Notificaciones | `NotificationService` solo registra en log; no hay SMTP. `NotificacionLog` está preparado pero no se usa para envíos reales. | Integrar un proveedor de correo y persistir el resultado. |
@@ -1255,7 +1400,7 @@ Agregar una entrada por cada cambio relevante o PR mergeado. No reescribir las e
 | Cultura de `InputNumber` | El precio se muestra en formato es-CR fijo, pero `InputNumber` parsea con la cultura del circuito. Un servidor con `en-US` puede rechazar `35000,50`. | Agregar localización de requests o un parser explícito. |
 | TLS | El despliegue actual es HTTP compartido; la cookie no lleva `Secure`. | Migrar a HTTPS y activar `UseHttpsRedirection`. |
 | Migraciones al arranque | La app necesita permisos DDL y compite si hay varias instancias. | Ejecutar migraciones como paso de despliegue. |
-| Auditoría incompleta | Las altas de citas, clientes, vehículos y servicios no se auditan; las ediciones de cita y los cambios de precio de servicio sí. | Extender la auditoría si es un requisito de negocio. |
+| Auditoría incompleta | Las altas de citas, clientes, vehículos y servicios no se auditan; las ediciones de cita, los cambios de precio de servicio y los movimientos de repuestos/stock sí. | Extender la auditoría si es un requisito de negocio. |
 | Dependencia de CDN | Bootstrap Icons se carga desde jsDelivr. | Servir los iconos localmente para entornos sin Internet. |
 
 ---
@@ -1263,7 +1408,7 @@ Agregar una entrada por cada cambio relevante o PR mergeado. No reescribir las e
 <a id="pruebas"></a>
 ## Pruebas y calidad
 
-La validación original fue manual: se recorrieron los flujos en el navegador y se usó Playwright de forma puntual durante algunos hitos. En diciembre de 2026 se agregó `tests/Mecano.Tests`, un proyecto **xUnit** que convierte las reglas críticas en pruebas repetibles. La suite no pretende cubrir la interfaz completa; prioriza la lógica donde un error tiene costo real: horarios, solapes, transiciones de estado, precio acordado, CSV y auditoría.
+La validación original fue manual: se recorrieron los flujos en el navegador y se usó Playwright de forma puntual durante algunos hitos. En diciembre de 2026 se agregó `tests/Mecano.Tests`, un proyecto **xUnit** que convierte las reglas críticas en pruebas repetibles. La suite no pretende cubrir la interfaz completa; prioriza la lógica donde un error tiene costo real: horarios, solapes, transiciones de estado, precio acordado, reloj del taller, stock, rentabilidad, CSV y auditoría.
 
 ### Estrategia por nivel
 
@@ -1295,10 +1440,12 @@ La decisión de usar **MySQL real** y no SQLite o el proveedor en memoria es del
 | `Unit/FormatosTests.cs` | Cédula nacional, DIMEX, pasaporte, teléfono, placa, colones y duraciones legibles. |
 | `Unit/CorreoCorporativoTests.cs` | Normalización de alias, composición de `@mecano.cr`, longitud máxima y patrón permitido. |
 | `Unit/PasswordHasherTests.cs` | Formato salt + hash, salts distintos, verificación correcta/incorrecta y hashes malformados. |
-| `Unit/ReporteCsvTests.cs` | Encabezado, una fila por cita, fechas/horas, escape de punto y coma/comillas/saltos, neutralización de fórmulas y CSV vacío. |
+| `Unit/RelojTests.cs` | Hora local del taller independiente del servidor, `Hoy` cuando en UTC ya cambió el día y etiqueta con desplazamiento. |
+| `Unit/ReporteCsvTests.cs` | Encabezado, una fila por cita, fechas/horas, columnas de repuestos/total/utilidad, escape de punto y coma/comillas/saltos, neutralización de fórmulas y CSV vacío. |
+| `Unit/RentabilidadTests.cs` | Repuestos cobrados vs. incluidos, costo total, total facturado, utilidad bruta y cálculos por línea. |
 | `Integration/CitaServiceTests.cs` | Domingo, cierre, mecánico y servicio inactivos, especialidad, solape, cancelación tardía/no tardía, transiciones de estado, congelamiento del precio, cambio de precio al cambiar de servicio y conservación al reprogramar. |
 
-**Total: 105 pruebas** (91 unitarias + 14 de integración). Las unitarias corren en menos de un segundo; las de integración tardan lo que tarda en arrancar el contenedor (decenas de segundos la primera vez).
+**Total: 113 pruebas** (99 unitarias + 14 de integración). Las unitarias corren en menos de un segundo; las de integración tardan lo que tarda en arrancar el contenedor (decenas de segundos la primera vez).
 
 ### Ejecución local
 
@@ -1318,7 +1465,7 @@ dotnet test tests/Mecano.Tests/Mecano.Tests.csproj --filter "Category=Integratio
 La salida de una corrida unitaria sana termina así:
 
 ```text
-Correctas! - Con error: 0, Superado: 91, Omitido: 0, Total: 91
+Correctas! - Con error: 0, Superado: 99, Omitido: 0, Total: 99
 ```
 
 Las pruebas de integración usan `[SkippableFact]` y `Skip.IfNot`; si el daemon de Docker no responde, aparecen como **omitidas** con un motivo explícito, no como fallos. Eso evita confundir un entorno incompleto con una regresión.
@@ -1358,7 +1505,7 @@ public class ReglasCitaTests
 
 Cada prueba crea su propio `MySQLDBContext` con `TestDbContextFactory` y llama a los servicios reales. `FakeAuthenticationStateProvider` simula una sesión sin usuario autenticado para que `AuditoriaService` conserve la identidad que recibe. No se usan credenciales de producción: la contraseña del contenedor es efímera y solo existe mientras dura la prueba.
 
-Los casos sensibles al reloj —cancelación con 23 h y con 25 h— insertan la cita directamente con la fecha y hora calculadas, en lugar de depender de `DateTime.Now` dentro del test. Es una concesión consciente: `CitaService` todavía usa `DateTime.Now`/`DateTime.Today`, y refactorizarlo a `TimeProvider` es una mejora pendiente.
+Los casos sensibles al reloj —cancelación con 23 h y con 25 h— insertan la cita directamente con la fecha y hora calculadas, en lugar de depender de un reloj real dentro del servicio. `CitaService` recibe `IReloj`; en integración se usa `RelojTaller` con `TimeProvider.System` y la zona del host, mientras que `Unit/RelojTests.cs` prueba el reloj determinista sin base de datos.
 
 ### Integración continua
 
@@ -1366,7 +1513,7 @@ El workflow vive en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) y sep
 
 | Job | Runner | Contenido |
 |---|---|---|
-| `unitarias` | `windows-latest` | Restore, build en `Release` y las 91 pruebas unitarias. Publica el `.trx` como artefacto. |
+| `unitarias` | `windows-latest` | Restore, build en `Release` y las 99 pruebas unitarias. Publica el `.trx` como artefacto. |
 | `integracion` | `ubuntu-latest` | Restore/build con RID `linux-x64` y las 14 pruebas contra MySQL. Docker ya está disponible en el runner. |
 
 El proyecto web se publica `self-contained win-x64`. Para el job Linux se pasan `-p:SelfContained=false -p:RuntimeIdentifier=linux-x64`: se compila y prueba el mismo código sin descargar el runtime de Windows. El artefacto de despliegue no cambia.
@@ -1413,8 +1560,7 @@ Para un agente de código, la suite funciona como un contrato ejecutable: puede 
 
 | Tema | Estado | Siguiente paso |
 |---|---|---|
-| Cobertura de servicios | Solo `CitaService`. | Agregar pruebas de `ClienteService`, `VehiculoService`, `AuthServices` y `AuditoriaService`. |
-| Reloj inyectable | `CitaService` usa `DateTime.Now`/`DateTime.Today`. | Introducir `TimeProvider` y pruebas sin depender de la hora real. |
+| Cobertura de servicios | Solo `CitaService` tiene pruebas de integración; `RepuestoService` y `CitaRepuestoService` se validan por reglas unitarias y uso manual. | Agregar pruebas de `ClienteService`, `VehiculoService`, `AuthServices`, `AuditoriaService` y del flujo de stock con MySQL. |
 | API HTTP | `/api/auth/login` y `/logout` no tienen pruebas. | Usar `WebApplicationFactory` para códigos, cookies y `ReturnUrl`. |
 | E2E | Sin pruebas de interfaz automatizadas. | Playwright para login, agenda y cancelación. |
 | Aviso NuGet | `MySqlConnector` 2.4.0 (transitivo de Pomelo 9.0.0) reporta `NU1902` moderado; 2.6.1 corrige el aviso. | Agregar una referencia directa a 2.6.1, correr la suite completa y desplegar. |

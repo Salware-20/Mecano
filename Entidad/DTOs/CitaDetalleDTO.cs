@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using System.Linq;
 using Mecano.Entidad.Clases;
 using Mecano.Entidad.Constantes;
 using Mecano.Entidad.DTOs.Mecanico;
+using Mecano.Entidad.DTOs.Repuestos;
 
 namespace Mecano.Entidad.DTOs
 {
@@ -55,5 +57,20 @@ namespace Mecano.Entidad.DTOs
 
         /// <summary>Mecánicos asignados a la cita (misma especialidad).</summary>
         public List<MecanicoDTO> Mecanicos { get; set; } = new();
+
+        /// <summary>Repuestos asociados, con precio y costo congelados por línea.</summary>
+        public List<CitaRepuestoDTO> Repuestos { get; set; } = new();
+
+        /// <summary>Suma de los repuestos cuya línea está marcada para cobrar al cliente.</summary>
+        public decimal RepuestosCobrados => Repuestos.Where(r => r.CobrarAlCliente).Sum(r => r.Subtotal);
+
+        /// <summary>Costo de todos los repuestos asociados, se cobren o no.</summary>
+        public decimal CostoRepuestos => Repuestos.Sum(r => r.CostoTotal);
+
+        /// <summary>Precio del servicio más repuestos cobrados al cliente.</summary>
+        public decimal TotalFacturado => PrecioAcordado + RepuestosCobrados;
+
+        /// <summary>Utilidad bruta estimada: total facturado menos costo de repuestos.</summary>
+        public decimal UtilidadBruta => TotalFacturado - CostoRepuestos;
     }
 }

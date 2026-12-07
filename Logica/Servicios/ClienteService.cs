@@ -15,15 +15,18 @@ public class ClienteService : IClienteService
     private readonly IDbContextFactory<MySQLDBContext> _factory;
     private readonly ILogger<ClienteService> _logger;
     private readonly IAuditoriaService _auditoria;
+    private readonly IReloj _reloj;
 
     public ClienteService(
         IDbContextFactory<MySQLDBContext> factory,
         ILogger<ClienteService> logger,
-        IAuditoriaService auditoria)
+        IAuditoriaService auditoria,
+        IReloj reloj)
     {
         _factory   = factory;
         _logger    = logger;
         _auditoria = auditoria;
+        _reloj     = reloj;
     }
 
     // ~~~ FILTRO COMPARTIDO ~~~
@@ -210,7 +213,7 @@ public class ClienteService : IClienteService
             Telefono = telefono,
             Correo = dto.Correo?.Trim(),
             Direccion = dto.Direccion?.Trim(),
-            FechaRegistro = DateTime.Now,
+            FechaRegistro = _reloj.Ahora,
             Activo = true
         };
 

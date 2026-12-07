@@ -2,10 +2,12 @@
 @rendermode InteractiveServer
 @attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Administrador)]
 @using System.Globalization
+@using Mecano.Entidad.Utilidades
 @inject IVehiculoService VehiculoService
 @inject ICitaService CitaService
 @inject IClienteService ClienteService
 @inject IJSRuntime JS
+@inject IReloj Reloj
 
 <PageTitle>@(vehiculo is null ? "Vehículo" : Formatos.Placa(vehiculo.Placa)) - Mecano</PageTitle>
 
@@ -72,7 +74,7 @@ else
         </div>
         <div>
             <strong>Vehículo:</strong> @Formatos.Placa(vehiculo.Placa) — @vehiculo.Marca @vehiculo.Modelo (@vehiculo.Anio)<br />
-            <strong>Generado:</strong> @DateTime.Now.ToString("dd/MM/yyyy hh:mm tt", CultureInfo.InvariantCulture)
+            <strong>Generado:</strong> @Formatos.FechaHoraConZona(Reloj.Ahora, Reloj.EtiquetaZona)
         </div>
         <hr />
     </div>

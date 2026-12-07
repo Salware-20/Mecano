@@ -27,7 +27,12 @@ public class ReporteCsvTests
                 ServicioNombre = "Cambio de pastillas",
                 MecanicosNombres = "Carlos, María",
                 Estado = EstadoCita.Finalizado,
-                PrecioAcordado = 25000m
+                PrecioAcordado = 25000m,
+                RepuestosDetalle = "Pastillas x1 (cobrado)",
+                RepuestosCobrados = 25000m,
+                CostoRepuestos = 10000m,
+                TotalFacturado = 50000m,
+                UtilidadBruta = 40000m
             }
         });
 
@@ -37,7 +42,8 @@ public class ReporteCsvTests
         Assert.StartsWith("\uFEFFCitaId;Fecha;HoraInicio", lineas[0]);
         Assert.Equal(
             "7;04/12/2026;09:30;10:30;Ana Pérez;Toyota Corolla;ABC123;" +
-            "Cambio de pastillas;Carlos, María;Finalizado;25000,00",
+            "Cambio de pastillas;Carlos, María;Finalizado;25000,00;Pastillas x1 (cobrado);" +
+            "25000,00;10000,00;50000,00;40000,00",
             lineas[1]);
     }
 

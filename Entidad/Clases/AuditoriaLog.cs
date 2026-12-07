@@ -7,7 +7,7 @@ namespace Mecano.Entidad.Clases
     {
         public long Id { get; set; }
 
-        public DateTime FechaHora { get; set; } = DateTime.Now;
+        public DateTime FechaHora { get; set; }
 
         [MaxLength(100)]
         public string TipoAccion { get; set; } = string.Empty;

@@ -23,17 +23,20 @@ public class DashboardService : IDashboardService
     private readonly IMecanicoService _mecanicoService;
     private readonly IClienteService _clienteService;
     private readonly IVehiculoService _vehiculoService;
+    private readonly IReloj _reloj;
 
     public DashboardService(
         ICitaService citaService,
         IMecanicoService mecanicoService,
         IClienteService clienteService,
-        IVehiculoService vehiculoService)
+        IVehiculoService vehiculoService,
+        IReloj reloj)
     {
         _citaService = citaService;
         _mecanicoService = mecanicoService;
         _clienteService = clienteService;
         _vehiculoService = vehiculoService;
+        _reloj = reloj;
     }
 
     public async Task<ResumenDiarioDTO> ObtenerResumenDiarioAsync(DateTime fecha)
@@ -152,9 +155,19 @@ public class DashboardService : IDashboardService
             .ToList();
         var canceladas = citas.Where(c => c.Estado == EstadoCita.Cancelado).ToList();
 
-        var ingresosFacturados = finalizadas.Sum(c => c.PrecioAcordado);
-        var ingresosProyectados = proyectadas.Sum(c => c.PrecioAcordado);
-        var montoNoRealizado = canceladas.Sum(c => c.PrecioAcordado);
+        // ~~~ Ingresos y utilidad bruta ~~~
+        // El precio acordado cubre el servicio (mano de obra). Los repuestos solo
+        // suman al ingreso cuando la línea está marcada para cobrarse aparte; su
+        // costo se descuenta siempre, se cobren o no, para obtener la utilidad bruta.
+        var ingresosServicios = finalizadas.Sum(c => c.PrecioAcordado);
+        var repuestosCobrados = finalizadas.Sum(RepuestosCobradosDe);
+        var costoRepuestos = finalizadas.Sum(CostoRepuestosDe);
+        var ingresosFacturados = ingresosServicios + repuestosCobrados;
+        var utilidadBruta = ingresosFacturados - costoRepuestos;
+
+        var ingresosProyectados = proyectadas.Sum(TotalFacturadoDe);
+        var repuestosProyectados = proyectadas.Sum(RepuestosCobradosDe);
+        var montoNoRealizado = canceladas.Sum(TotalFacturadoDe);
 
         var ingresosPorServicio = finalizadas
             .GroupBy(c => new { c.ServicioId, Nombre = c.Servicio?.Nombre ?? "Sin servicio" })
@@ -163,10 +176,30 @@ public class DashboardService : IDashboardService
                 ServicioId = g.Key.ServicioId,
                 Nombre = g.Key.Nombre,
                 Citas = g.Count(),
-                Ingresos = g.Sum(c => c.PrecioAcordado)
+                Ingresos = g.Sum(TotalFacturadoDe)
             })
             .OrderByDescending(s => s.Ingresos)
             .ThenBy(s => s.Nombre)
+            .ToList();
+
+        var repuestosDelPeriodo = finalizadas
+            .SelectMany(c => c.Repuestos)
+            .GroupBy(cr => new
+            {
+                cr.RepuestoId,
+                Nombre = cr.Repuesto != null ? cr.Repuesto.Nombre : "Sin repuesto"
+            })
+            .Select(g => new ResumenRepuestoDTO
+            {
+                RepuestoId = g.Key.RepuestoId,
+                Nombre = g.Key.Nombre,
+                Cantidad = g.Sum(cr => cr.Cantidad),
+                Cobrado = g.Where(cr => cr.CobrarAlCliente).Sum(cr => cr.Cantidad * cr.PrecioUnitario),
+                Costo = g.Sum(cr => cr.Cantidad * cr.CostoUnitario)
+            })
+            .OrderByDescending(r => r.Utilidad)
+            .ThenByDescending(r => r.Cobrado)
+            .ThenBy(r => r.Nombre)
             .ToList();
 
         // Serie continua: los días sin citas finalizadas también aparecen en 0
@@ -175,7 +208,7 @@ public class DashboardService : IDashboardService
             .GroupBy(c => c.Fecha.Date)
             .ToDictionary(
                 g => g.Key,
-                g => new { Citas = g.Count(), Ingresos = g.Sum(c => c.PrecioAcordado) });
+                g => new { Citas = g.Count(), Ingresos = g.Sum(TotalFacturadoDe) });
 
         var dias = Math.Max(0, (hasta - desde).Days + 1);
         var ingresosPorDia = Enumerable.Range(0, dias)
@@ -206,7 +239,15 @@ public class DashboardService : IDashboardService
                 .ToList(),
             CargaMecanicos = carga,
             IngresosFacturados = ingresosFacturados,
+            IngresosServiciosFacturados = ingresosServicios,
+            RepuestosCobrados = repuestosCobrados,
+            CostoRepuestos = costoRepuestos,
+            UtilidadBruta = utilidadBruta,
+            MargenBruto = ingresosFacturados == 0
+                ? 0m
+                : utilidadBruta / ingresosFacturados * 100m,
             IngresosProyectados = ingresosProyectados,
+            RepuestosProyectados = repuestosProyectados,
             MontoNoRealizado = montoNoRealizado,
             CitasFacturadas = finalizadas.Count,
             CitasProyectadas = proyectadas.Count,
@@ -215,7 +256,8 @@ public class DashboardService : IDashboardService
                 ? 0m
                 : ingresosFacturados / finalizadas.Count,
             IngresosPorServicio = ingresosPorServicio,
-            IngresosPorDia = ingresosPorDia
+            IngresosPorDia = ingresosPorDia,
+            RepuestosDelPeriodo = repuestosDelPeriodo
         };
     }
 
@@ -226,30 +268,51 @@ public class DashboardService : IDashboardService
         return citas
             .OrderBy(c => c.Fecha)
             .ThenBy(c => c.HoraInicio)
-            .Select(c => new CitaReporteDTO
+            .Select(c =>
             {
-                CitaId = c.CitaId,
-                Fecha = c.Fecha,
-                HoraInicio = c.HoraInicio,
-                HoraFin = c.HoraFin,
-                ClienteNombre = c.Cliente?.NombreCompleto ?? string.Empty,
-                VehiculoDescripcion = $"{c.Vehiculo?.Marca} {c.Vehiculo?.Modelo}".Trim(),
-                VehiculoPlaca = c.Vehiculo?.Placa ?? string.Empty,
-                ServicioNombre = c.Servicio?.Nombre ?? string.Empty,
-                MecanicosNombres = string.Join(
-                    ", ",
-                    c.CitaMecanicos
-                        .Select(cm => cm.Mecanico?.Nombre)
-                        .Where(n => !string.IsNullOrWhiteSpace(n))),
-                Estado = c.Estado,
-                PrecioAcordado = c.PrecioAcordado
+                var repuestos = c.Repuestos
+                    .OrderBy(cr => cr.Repuesto != null ? cr.Repuesto.Nombre : string.Empty)
+                    .ToList();
+                var repuestosCobrados = repuestos
+                    .Where(cr => cr.CobrarAlCliente)
+                    .Sum(cr => cr.Cantidad * cr.PrecioUnitario);
+                var costoRepuestos = repuestos.Sum(cr => cr.Cantidad * cr.CostoUnitario);
+                var total = c.PrecioAcordado + repuestosCobrados;
+
+                return new CitaReporteDTO
+                {
+                    CitaId = c.CitaId,
+                    Fecha = c.Fecha,
+                    HoraInicio = c.HoraInicio,
+                    HoraFin = c.HoraFin,
+                    ClienteNombre = c.Cliente?.NombreCompleto ?? string.Empty,
+                    VehiculoDescripcion = $"{c.Vehiculo?.Marca} {c.Vehiculo?.Modelo}".Trim(),
+                    VehiculoPlaca = c.Vehiculo?.Placa ?? string.Empty,
+                    ServicioNombre = c.Servicio?.Nombre ?? string.Empty,
+                    MecanicosNombres = string.Join(
+                        ", ",
+                        c.CitaMecanicos
+                            .Select(cm => cm.Mecanico?.Nombre)
+                            .Where(n => !string.IsNullOrWhiteSpace(n))),
+                    Estado = c.Estado,
+                    PrecioAcordado = c.PrecioAcordado,
+                    RepuestosDetalle = string.Join(
+                        "; ",
+                        repuestos.Select(cr =>
+                            $"{cr.Repuesto?.Nombre ?? "Repuesto"} x{cr.Cantidad} " +
+                            $"{(cr.CobrarAlCliente ? "(cobrado)" : "(incluido)")}")),
+                    RepuestosCobrados = repuestosCobrados,
+                    CostoRepuestos = costoRepuestos,
+                    TotalFacturado = total,
+                    UtilidadBruta = total - costoRepuestos
+                };
             })
             .ToList();
     }
 
     public async Task<ResumenMecanicoDTO> ObtenerResumenMecanicoAsync(int mecanicoId)
     {
-        var hoy = DateTime.Today;
+        var hoy = _reloj.Hoy;
 
         // Semana laborable en curso: lunes a sábado (los domingos el taller cierra).
         var lunes = hoy.AddDays(hoy.DayOfWeek == DayOfWeek.Sunday ? -6 : -(int)hoy.DayOfWeek + 1);
@@ -308,4 +371,17 @@ public class DashboardService : IDashboardService
                 .ToList()
         };
     }
+
+    // ~~~ Cálculos financieros compartidos ~~~
+    // Se aplican sobre citas con Repuestos cargados (ObtenerPorRangoAsync hace Include).
+    private static decimal RepuestosCobradosDe(Cita cita) =>
+        cita.Repuestos
+            .Where(cr => cr.CobrarAlCliente)
+            .Sum(cr => cr.Cantidad * cr.PrecioUnitario);
+
+    private static decimal CostoRepuestosDe(Cita cita) =>
+        cita.Repuestos.Sum(cr => cr.Cantidad * cr.CostoUnitario);
+
+    private static decimal TotalFacturadoDe(Cita cita) =>
+        cita.PrecioAcordado + RepuestosCobradosDe(cita);
 }

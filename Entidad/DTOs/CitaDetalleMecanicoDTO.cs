@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Mecano.Entidad.Clases;
+using Mecano.Entidad.DTOs.Repuestos;
 
 namespace Mecano.Entidad.DTOs
 {
@@ -42,5 +43,11 @@ namespace Mecano.Entidad.DTOs
 
         /// <summary>Mecánicos asignados a la cita, solo con nombre (colegas como compañeros).</summary>
         public List<string> MecanicosNombres { get; set; } = new();
+
+        /// <summary>
+        /// Repuestos que debe instalar el mecánico: nombre, código y cantidad.
+        /// Sin precios ni costos: son datos comerciales de administración.
+        /// </summary>
+        public List<CitaRepuestoMecanicoDTO> Repuestos { get; set; } = new();
     }
 }

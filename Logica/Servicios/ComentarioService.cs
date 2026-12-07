@@ -2,6 +2,7 @@ using Mecano.Data;
 using Mecano.Entidad.Clases;
 using Mecano.Entidad.Constantes;
 using Mecano.Entidad.DTOs.Comentario;
+using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -13,15 +14,18 @@ public class ComentarioService : IComentarioService
     private readonly IDbContextFactory<MySQLDBContext> _factory;
     private readonly IAuditoriaService _auditoria;
     private readonly ILogger<ComentarioService> _logger;
+    private readonly IReloj _reloj;
 
     public ComentarioService(
         IDbContextFactory<MySQLDBContext> factory,
         IAuditoriaService auditoria,
-        ILogger<ComentarioService> logger)
+        ILogger<ComentarioService> logger,
+        IReloj reloj)
     {
         _factory = factory;
         _auditoria = auditoria;
         _logger = logger;
+        _reloj = reloj;
     }
 
     public async Task<List<ComentarioDTO>> ObtenerPorClienteAsync(int clienteId)
@@ -71,7 +75,7 @@ public class ComentarioService : IComentarioService
             Texto = texto,
             AutorNombre = autor,
             AutorTipo = dto.AutorTipo,
-            FechaHora = DateTime.Now
+            FechaHora = _reloj.Ahora
         };
 
         context.Comentario.Add(comentario);
@@ -109,7 +113,7 @@ public class ComentarioService : IComentarioService
 
         var textoAnterior = comentario.Texto;
         comentario.Texto = texto;
-        comentario.EditadoEn = DateTime.Now;
+        comentario.EditadoEn = _reloj.Ahora;
 
         // Auditoría atómica: el log guarda SOLO el texto anterior, nunca el nuevo.
         await _auditoria.AgregarEnContextoAsync(

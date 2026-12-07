@@ -1,23 +1,99 @@
 using Mecano.Entidad.Clases;
+using Mecano.Entidad.Utilidades;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mecano.Data
 {
     public class MySQLDBContext : DbContext
     {
-        public MySQLDBContext(DbContextOptions<MySQLDBContext> options) : base(options) { }
+        private readonly IReloj? _reloj;
+
+        /// <summary>
+        /// El reloj es opcional para que las pruebas y el design-time puedan crear
+        /// el contexto sin un host completo. En producción siempre lo inyecta el DI.
+        /// </summary>
+        public MySQLDBContext(DbContextOptions<MySQLDBContext> options, IReloj? reloj = null)
+            : base(options)
+        {
+            _reloj = reloj;
+        }
 
         public DbSet<Administrador> Administradors { get; set; }
         public DbSet<Categoria> Categorias { get; set; }
         public DbSet<Cita> Cita { get; set; }
         public DbSet<CitaMecanico> CitaMecanico { get; set; }
+        public DbSet<CitaRepuesto> CitaRepuesto { get; set; }
         public DbSet<Cliente> Cliente { get; set; }
         public DbSet<Comentario> Comentario { get; set; }
         public DbSet<Mecanico> Mecanico { get; set; }
         public DbSet<NotificacionLog> NotificacionLog { get; set; }
+        public DbSet<Repuesto> Repuesto { get; set; }
         public DbSet<Servicio> Servicio { get; set; }
         public DbSet<Vehiculo> Vehiculo { get; set; }
         public DbSet<AuditoriaLog> AuditoriaLogs { get; set; }
+
+        private DateTime Ahora => _reloj?.Ahora ?? TimeProvider.System.GetLocalNow().DateTime;
+
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            CompletarMarcasDeTiempo();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(
+            bool acceptAllChangesOnSuccess,
+            CancellationToken cancellationToken = default)
+        {
+            CompletarMarcasDeTiempo();
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        /// <summary>
+        /// Completa los sellos de tiempo de las entidades nuevas si el servicio no los
+        /// asignó. Centralizarlo aquí evita que una pantalla o un servicio futuro
+        /// vuelva a introducir la hora del host con <c>DateTime.Now</c>.
+        /// </summary>
+        private void CompletarMarcasDeTiempo()
+        {
+            var ahora = Ahora;
+
+            foreach (var entry in ChangeTracker.Entries())
+            {
+                if (entry.State == EntityState.Modified && entry.Entity is Repuesto repuestoModificado)
+                {
+                    repuestoModificado.FechaActualizacion = ahora;
+                }
+
+                if (entry.State != EntityState.Added)
+                    continue;
+
+                switch (entry.Entity)
+                {
+                    case Cita cita when cita.FechaCreacion == default:
+                        cita.FechaCreacion = ahora;
+                        break;
+                    case Cliente cliente when cliente.FechaRegistro == default:
+                        cliente.FechaRegistro = ahora;
+                        break;
+                    case Comentario comentario when comentario.FechaHora == default:
+                        comentario.FechaHora = ahora;
+                        break;
+                    case NotificacionLog notificacion when notificacion.FechaEnvio == default:
+                        notificacion.FechaEnvio = ahora;
+                        break;
+                    case AuditoriaLog auditoria when auditoria.FechaHora == default:
+                        auditoria.FechaHora = ahora;
+                        break;
+                    case Repuesto repuesto when repuesto.FechaCreacion == default:
+                        repuesto.FechaCreacion = ahora;
+                        repuesto.FechaActualizacion = ahora;
+                        break;
+                    case CitaRepuesto citaRepuesto when citaRepuesto.FechaAgregado == default:
+                        citaRepuesto.FechaAgregado = ahora;
+                        break;
+                }
+            }
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -89,6 +165,55 @@ namespace Mecano.Data
                 .WithOne(nl => nl.Cita)
                 .HasForeignKey(nl => nl.CitaId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // Cita - Repuesto (N:M a través de CitaRepuesto): al borrar la cita se
+            // borran sus líneas, pero un repuesto con historial no se puede borrar.
+            modelBuilder.Entity<CitaRepuesto>()
+                .HasOne(cr => cr.Cita)
+                .WithMany(c => c.Repuestos)
+                .HasForeignKey(cr => cr.CitaId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<CitaRepuesto>()
+                .HasOne(cr => cr.Repuesto)
+                .WithMany(r => r.Citas)
+                .HasForeignKey(cr => cr.RepuestoId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Una cita no repite el mismo repuesto: la cantidad se acumula en una línea.
+            modelBuilder.Entity<CitaRepuesto>()
+                .HasIndex(cr => new { cr.CitaId, cr.RepuestoId })
+                .IsUnique();
+
+            modelBuilder.Entity<CitaRepuesto>()
+                .Property(cr => cr.PrecioUnitario)
+                .HasPrecision(10, 2);
+
+            modelBuilder.Entity<CitaRepuesto>()
+                .Property(cr => cr.CostoUnitario)
+                .HasPrecision(10, 2);
+
+            // Los repuestos se incluyen por defecto en el precio acordado; solo se
+            // cobran aparte cuando la línea lo indica explícitamente.
+            modelBuilder.Entity<CitaRepuesto>()
+                .Property(cr => cr.CobrarAlCliente)
+                .HasDefaultValue(false);
+
+            modelBuilder.Entity<Repuesto>()
+                .Property(r => r.Costo)
+                .HasPrecision(10, 2);
+
+            modelBuilder.Entity<Repuesto>()
+                .Property(r => r.PrecioVenta)
+                .HasPrecision(10, 2);
+
+            // El código es opcional; MySQL permite varios NULL en un índice único.
+            modelBuilder.Entity<Repuesto>()
+                .HasIndex(r => r.Codigo)
+                .IsUnique();
+
+            modelBuilder.Entity<Repuesto>()
+                .HasIndex(r => r.Activo);
 
             // Reportes: rango de fechas + estado (dashboard y reporte financiero).
             modelBuilder.Entity<Cita>()

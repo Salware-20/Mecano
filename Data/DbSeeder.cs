@@ -19,17 +19,20 @@ namespace Mecano.Data
         private readonly IConfiguration _configuration;
         private readonly IWebHostEnvironment _environment;
         private readonly ILogger<DbSeeder> _logger;
+        private readonly IReloj _reloj;
 
         public DbSeeder(
             IDbContextFactory<MySQLDBContext> factory,
             IConfiguration configuration,
             IWebHostEnvironment environment,
-            ILogger<DbSeeder> logger)
+            ILogger<DbSeeder> logger,
+            IReloj reloj)
         {
             _factory = factory;
             _configuration = configuration;
             _environment = environment;
             _logger = logger;
+            _reloj = reloj;
         }
 
         /// <summary>
@@ -88,6 +91,21 @@ namespace Mecano.Data
                 context.Servicio.AddRange(servPastillas, servRectificado, servDiagMotor, servAfinado, servAlineado, servAmortiguadores, servAceite, servRevision);
                 await context.SaveChangesAsync();
 
+                // Inventario de demostración: códigos, costo, precio y umbral de reposición.
+                var repPastillas = new Repuesto { Nombre = "Pastillas de freno delanteras", Codigo = "FR-001", Costo = 18000, PrecioVenta = 32000, Stock = 12, StockMinimo = 4 };
+                var repDiscos = new Repuesto { Nombre = "Discos de freno", Codigo = "FR-002", Costo = 45000, PrecioVenta = 72000, Stock = 6, StockMinimo = 2 };
+                var repAceite = new Repuesto { Nombre = "Aceite de motor 5W-30 (4 L)", Codigo = "MT-001", Costo = 22000, PrecioVenta = 35000, Stock = 20, StockMinimo = 5 };
+                var repFiltroAceite = new Repuesto { Nombre = "Filtro de aceite", Codigo = "MT-002", Costo = 4500, PrecioVenta = 9000, Stock = 30, StockMinimo = 10 };
+                var repBujia = new Repuesto { Nombre = "Bujía de encendido", Codigo = "MT-003", Costo = 3500, PrecioVenta = 7500, Stock = 40, StockMinimo = 12 };
+                var repAmortiguador = new Repuesto { Nombre = "Amortiguador delantero", Codigo = "SU-001", Costo = 38000, PrecioVenta = 62000, Stock = 8, StockMinimo = 3 };
+                var repBateria = new Repuesto { Nombre = "Batería 12 V 600 CCA", Codigo = "EL-001", Costo = 65000, PrecioVenta = 95000, Stock = 4, StockMinimo = 2 };
+                var repLimpia = new Repuesto { Nombre = "Limpiaparabrisas 22\"", Codigo = "AC-001", Costo = 6000, PrecioVenta = 12000, Stock = 15, StockMinimo = 5 };
+
+                context.Repuesto.AddRange(
+                    repPastillas, repDiscos, repAceite, repFiltroAceite,
+                    repBujia, repAmortiguador, repBateria, repLimpia);
+                await context.SaveChangesAsync();
+
                 var mecCarlos = new Mecanico { Nombre = "Carlos Rodríguez", Email = CorreoCorporativo.Componer("carlos"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("1-1111-1111", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110001"), EspecialidadId = catFrenos.CategoriaId, Activo = true };
                 var mecMaria = new Mecanico { Nombre = "María López", Email = CorreoCorporativo.Componer("maria"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("2-2222-2222", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110002"), EspecialidadId = catMotor.CategoriaId, Activo = true };
                 var mecJose = new Mecanico { Nombre = "José Hernández", Email = CorreoCorporativo.Componer("jose"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("3-3333-3333", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110003"), EspecialidadId = catSuspension.CategoriaId, Activo = true };
@@ -117,9 +135,10 @@ namespace Mecano.Data
                 context.Vehiculo.AddRange(vehJuan1, vehJuan2, vehLaura, vehRoberto1, vehRoberto2);
                 await context.SaveChangesAsync();
 
-                var tomorrow = DateTime.Today.AddDays(1);
-                var dayAfter = DateTime.Today.AddDays(2);
-                var today = DateTime.Today.AddDays(0);
+                var hoy = _reloj.Hoy;
+                var tomorrow = hoy.AddDays(1);
+                var dayAfter = hoy.AddDays(2);
+                var today = hoy;
                 
                 var cita1 = new Cita
                 {
@@ -160,13 +179,33 @@ namespace Mecano.Data
                     Estado = EstadoCita.Finalizado
                 };
 
+                // La cita finalizada de ejemplo usa un repuesto incluido y otro cobrado
+                // aparte, para que el dashboard y el informe muestren ambos casos.
+                cita3.Repuestos.Add(new CitaRepuesto
+                {
+                    RepuestoId = repAceite.RepuestoId,
+                    Cantidad = 1,
+                    PrecioUnitario = repAceite.PrecioVenta,
+                    CostoUnitario = repAceite.Costo,
+                    CobrarAlCliente = false
+                });
+                cita3.Repuestos.Add(new CitaRepuesto
+                {
+                    RepuestoId = repFiltroAceite.RepuestoId,
+                    Cantidad = 1,
+                    PrecioUnitario = repFiltroAceite.PrecioVenta,
+                    CostoUnitario = repFiltroAceite.Costo,
+                    CobrarAlCliente = true
+                });
+
                 // 50 citas de demostración más: el panel se pruebe con un taller cargado y
                 // los cinco estados conviviendo. Reglas de agenda, especialidades y horarios
                 // están en CrearCitasDemo.
                 var citasDemo = CrearCitasDemo(
                     new[] { servPastillas, servRectificado, servDiagMotor, servAfinado, servAlineado, servAmortiguadores, servAceite, servRevision },
                     new[] { mecCarlos, mecMaria, mecJose, mecAna },
-                    new[] { vehJuan1, vehJuan2, vehLaura, vehRoberto1, vehRoberto2 });
+                    new[] { vehJuan1, vehJuan2, vehLaura, vehRoberto1, vehRoberto2 },
+                    hoy);
 
                 context.Cita.AddRange(cita1, cita2, cita3);
                 context.Cita.AddRange(citasDemo);
@@ -272,9 +311,9 @@ namespace Mecano.Data
         private static List<Cita> CrearCitasDemo(
             IReadOnlyList<Servicio> servicios,
             IReadOnlyList<Mecanico> mecanicosActivos,
-            IReadOnlyList<Vehiculo> vehiculos)
+            IReadOnlyList<Vehiculo> vehiculos,
+            DateTime hoy)
         {
-            var hoy = DateTime.Today;
             var fechaHistorica = HorarioAtencion.EsDiaNoLaboral(hoy) ? hoy.AddDays(1) : hoy;
 
             // Días de las tres ventanas (los domingos el taller cierra).

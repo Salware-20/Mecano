@@ -90,7 +90,7 @@ namespace Mecano.Entidad.Utilidades
         /// Genera el mensaje apropiado según el estado de la cita.
         /// Incluye: servicio, fecha, hora, vehículo, mecánico, precio (admin), total (Finalizado).
         /// </summary>
-        public static MensajeEstado CrearMensajeSegunEstado(CitaDetalleDTO cita)
+        public static MensajeEstado CrearMensajeSegunEstado(CitaDetalleDTO cita, DateTime fechaFinalizacion)
         {
             var sb = new StringBuilder();
             var estado = cita.Estado;
@@ -164,7 +164,7 @@ namespace Mecano.Entidad.Utilidades
                 EstadoCita.Finalizado => new MensajeEstado(
                     Asunto: $"Su vehículo está listo para retiro - Cita #{cita.Id}",
                     Cuerpo: $"{sb}Le informamos que el servicio '{cita.ServicioNombre}' para su vehículo {vehiculoInfo} ha finalizado con éxito y ya se encuentra listo para retiro en nuestras instalaciones.\n\n" +
-                            $"Fecha de finalización: {DateTime.Now:dd/MM/yyyy}\n" +
+                            $"Fecha de finalización: {fechaFinalizacion:dd/MM/yyyy}\n" +
                             $"Total a cancelar: {Formatos.Moneda(cita.PrecioAcordado)}\n\n" +
                             "¡Gracias por su confianza en Mecano!",
                     Enviar: true

@@ -35,6 +35,10 @@ namespace Mecano.Entidad.Utilidades
         // ninguna ganancia. Al ser readonly y no exponerse nunca, se usa solo como lectura.
         private static readonly NumberFormatInfo FormatoMonedaCR = CrearFormatoMonedaCR();
 
+        // Cultura de presentación de marcas de tiempo. es-CR usa 12 horas con
+        // "a. m."/"p. m."; el espacio fino que .NET inserta se normaliza en FechaHora.
+        private static readonly CultureInfo CulturaCr = CultureInfo.GetCultureInfo("es-CR");
+
         private static NumberFormatInfo CrearFormatoMonedaCR()
         {
             var nfi = (NumberFormatInfo)new CultureInfo("es-CR").NumberFormat.Clone();
@@ -55,6 +59,27 @@ namespace Mecano.Entidad.Utilidades
         /// </summary>
         public static string Moneda(decimal monto) =>
             monto.ToString(monto % 1 == 0 ? "C0" : "C2", FormatoMonedaCR);
+
+        /// <summary>
+        /// Marca de tiempo de un evento (creación, auditoría, edición, generación de
+        /// reporte) en formato de 12 horas con segundos: "06/12/2026 02:40:30 p. m.".
+        /// El formato es fijo para que no dependa de la cultura del circuito.
+        /// Las horas de agenda (<c>TimeOnly</c>) se siguen mostrando sin segundos:
+        /// el taller agenda por minutos, no por segundos.
+        /// </summary>
+        public static string FechaHora(DateTime valor) =>
+            valor.ToString("dd/MM/yyyy hh:mm:ss tt", CulturaCr)
+                 .Replace('\u202F', ' ')
+                 .Replace('\u00A0', ' ');
+
+        /// <summary>
+        /// Igual que <see cref="FechaHora"/> pero añade la zona horaria del taller,
+        /// p. ej. "06/12/2026 02:40:30 p. m. (America/Costa_Rica (UTC-06:00))".
+        /// Se usa en encabezados de reportes para que el lector sepa con qué reloj
+        /// se generó el documento.
+        /// </summary>
+        public static string FechaHoraConZona(DateTime valor, string etiquetaZona) =>
+            $"{FechaHora(valor)} ({etiquetaZona})";
 
         /// <summary>
         /// Presenta una duración en minutos de forma legible en español, con singular/plural

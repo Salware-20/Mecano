@@ -17,7 +17,8 @@ namespace Mecano.Entidad.Utilidades
         private static readonly CultureInfo CulturaCr = CultureInfo.GetCultureInfo("es-CR");
 
         private const string Encabezado =
-            "CitaId;Fecha;HoraInicio;HoraFin;Cliente;Vehiculo;Placa;Servicio;Mecanicos;Estado;PrecioAcordado";
+            "CitaId;Fecha;HoraInicio;HoraFin;Cliente;Vehiculo;Placa;Servicio;Mecanicos;Estado;PrecioAcordado;" +
+            "Repuestos;RepuestosCobrados;CostoRepuestos;TotalFacturado;UtilidadBruta";
 
         public static string Generar(IEnumerable<CitaReporteDTO> citas)
         {
@@ -37,7 +38,12 @@ namespace Mecano.Entidad.Utilidades
                 sb.Append(Escape(cita.ServicioNombre)).Append(Separador);
                 sb.Append(Escape(cita.MecanicosNombres)).Append(Separador);
                 sb.Append(Escape(Formatos.NombreEstado(cita.Estado))).Append(Separador);
-                sb.Append(cita.PrecioAcordado.ToString("0.00", CulturaCr)).AppendLine();
+                sb.Append(cita.PrecioAcordado.ToString("0.00", CulturaCr)).Append(Separador);
+                sb.Append(Escape(cita.RepuestosDetalle)).Append(Separador);
+                sb.Append(cita.RepuestosCobrados.ToString("0.00", CulturaCr)).Append(Separador);
+                sb.Append(cita.CostoRepuestos.ToString("0.00", CulturaCr)).Append(Separador);
+                sb.Append(cita.TotalFacturado.ToString("0.00", CulturaCr)).Append(Separador);
+                sb.Append(cita.UtilidadBruta.ToString("0.00", CulturaCr)).AppendLine();
             }
 
             return sb.ToString();

@@ -16,6 +16,9 @@ public partial class ClienteDetalle : ComponentBase, IDisposable
     [Parameter]
     public int Id { get; set; }
 
+    [Inject]
+    private IReloj Reloj { get; set; } = default!;
+
     private ClienteDTO? cliente;
     private List<Vehiculo> vehiculos = new();
     private List<CitaDTO> citas = new();
@@ -434,7 +437,7 @@ public partial class ClienteDetalle : ComponentBase, IDisposable
         // Cuenta citas futuras (Fecha >= hoy, Estado no Cancelado/Finalizado)
         // Usamos la lista ya cargada en CargarAsync (citas) para evitar query extra.
         citasFuturas = citas.Count(c =>
-            c.Fecha >= DateTime.Today
+            c.Fecha >= Reloj.Hoy
             && c.Estado != EstadoCita.Cancelado
             && c.Estado != EstadoCita.Finalizado);
 

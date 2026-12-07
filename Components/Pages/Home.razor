@@ -10,6 +10,7 @@
 @inject NavigationManager NavigationManager
 @inject ThemeState Tema
 @inject IJSRuntime JSRuntime
+@inject IReloj Reloj
 
 <PageTitle>Panel de control - Mecano</PageTitle>
 
@@ -51,7 +52,7 @@ else if (resumen is not null)
         <div>
             <strong>Fecha:</strong> @FechaLarga<br />
             <strong>Período financiero:</strong> @RangoPeriodo<br />
-            <strong>Generado:</strong> @DateTime.Now.ToString("dd/MM/yyyy hh:mm tt", CultureInfo.InvariantCulture)
+            <strong>Generado:</strong> @Formatos.FechaHoraConZona(Reloj.Ahora, Reloj.EtiquetaZona)
         </div>
         <hr />
     </div>
@@ -434,11 +435,46 @@ else if (resumen is not null)
                             </div>
                         </div>
 
+                        <div class="row g-3 mt-1">
+                            <div class="col-6 col-xl-3">
+                                <div class="border rounded-3 p-3 h-100">
+                                    <div class="small text-muted">Repuestos cobrados</div>
+                                    <div class="fs-5 fw-semibold kpi-numero">@Formatos.Moneda(periodoDatos.RepuestosCobrados)</div>
+                                    <div class="small text-muted">parte del total facturado</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-3">
+                                <div class="border rounded-3 p-3 h-100">
+                                    <div class="small text-muted">Costo de repuestos</div>
+                                    <div class="fs-5 fw-semibold kpi-numero">@Formatos.Moneda(periodoDatos.CostoRepuestos)</div>
+                                    <div class="small text-muted">se cobren o no al cliente</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-3">
+                                <div class="border rounded-3 p-3 h-100">
+                                    <div class="small text-muted">Utilidad bruta</div>
+                                    <div class="fs-5 fw-semibold kpi-numero @(periodoDatos.UtilidadBruta < 0 ? "text-danger" : "text-success")">
+                                        @Formatos.Moneda(periodoDatos.UtilidadBruta)
+                                    </div>
+                                    <div class="small text-muted">facturado − costo de repuestos</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-xl-3">
+                                <div class="border rounded-3 p-3 h-100">
+                                    <div class="small text-muted">Margen bruto</div>
+                                    <div class="fs-5 fw-semibold kpi-numero">@periodoDatos.MargenBruto.ToString("0.#", CulturaCr)&#37;</div>
+                                    <div class="small text-muted">sobre lo facturado</div>
+                                </div>
+                            </div>
+                        </div>
+
                         <p class="small text-muted mt-3 mb-0">
                             <i class="bi bi-info-circle" aria-hidden="true"></i>
-                            Montos facturados/estimados según el precio acordado al agendar.
-                            El sistema no registra pagos: «Facturado» significa trabajo finalizado,
-                            no cobro confirmado.
+                            «Facturado» suma el precio acordado del servicio y los repuestos marcados
+                            para cobrar al cliente. Los repuestos incluidos no aumentan el ingreso, pero
+                            su costo sí se descuenta para calcular la utilidad bruta. No descuenta mano
+                            de obra ni gastos generales; el sistema tampoco registra pagos: «Facturado»
+                            significa trabajo finalizado, no cobro confirmado.
                         </p>
 
                         @if (periodoDatos.CitasFacturadas == 0)
@@ -496,6 +532,44 @@ else if (resumen is not null)
                                     </div>
                                 </div>
                             </div>
+
+                            @if (periodoDatos.RepuestosDelPeriodo.Any())
+                            {
+                                <div class="mt-3">
+                                    <h2 class="h6">Repuestos utilizados y utilidad</h2>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm align-middle mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Repuesto</th>
+                                                    <th scope="col" class="text-end">Cantidad</th>
+                                                    <th scope="col" class="text-end">Cobrado</th>
+                                                    <th scope="col" class="text-end">Costo</th>
+                                                    <th scope="col" class="text-end">Utilidad</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var repuesto in periodoDatos.RepuestosDelPeriodo)
+                                                {
+                                                    <tr>
+                                                        <td>@repuesto.Nombre</td>
+                                                        <td class="text-end kpi-numero">@repuesto.Cantidad</td>
+                                                        <td class="text-end kpi-numero">@Formatos.Moneda(repuesto.Cobrado)</td>
+                                                        <td class="text-end kpi-numero">@Formatos.Moneda(repuesto.Costo)</td>
+                                                        <td class="text-end kpi-numero @(repuesto.Utilidad < 0 ? "text-danger" : "")">
+                                                            @Formatos.Moneda(repuesto.Utilidad)
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p class="small text-muted mb-0 mt-1">
+                                        «Cobrado» incluye solo las líneas marcadas para cobrar al cliente; el costo
+                                        considera todas las líneas usadas en citas finalizadas del período.
+                                    </p>
+                                </div>
+                            }
                         }
                     }
                 </div>

@@ -6,12 +6,15 @@
 @using Mecano.Entidad.Constantes
 @using Mecano.Entidad.Utilidades
 @inject ICitaService CitaService
+@inject ICitaRepuestoService CitaRepuestoService
+@inject IRepuestoService RepuestoService
 @inject IVehiculoService VehiculoService
 @inject IServicioService ServicioService
 @inject IMecanicoService MecanicoService
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
 @inject Mecano.Logica.Interfaces.IAuditoriaService AuditoriaService
+@inject IReloj Reloj
 
 <PageTitle>Cita #@Id - Mecano</PageTitle>
 
@@ -108,7 +111,7 @@ else if (esAdmin && cita is not null)
                 </div>
                 <div class="col-sm-6 col-lg-3">
                     <label class="form-label text-muted small mb-0">Registrada</label>
-                    <div>@cita.FechaCreacion.ToString("dd/MM/yyyy hh:mm tt", CultureInfo.InvariantCulture)</div>
+                    <div>@Formatos.FechaHora(cita.FechaCreacion)</div>
                 </div>
             </div>
         </div>
@@ -170,7 +173,7 @@ else if (esAdmin && cita is not null)
                 </div>
                 <div class="card-body">
                     @{
-                        var msg = WhatsAppHelper.CrearMensajeSegunEstado(cita);
+                        var msg = WhatsAppHelper.CrearMensajeSegunEstado(cita, Reloj.Ahora);
                         var tieneCorreo = !string.IsNullOrWhiteSpace(cita.ClienteCorreo);
                         var tieneTelefono = !string.IsNullOrWhiteSpace(cita.ClienteTelefono);
                         var whatsappValido = WhatsAppHelper.EsValidoParaWhatsApp(cita.ClienteTelefono);
@@ -304,6 +307,158 @@ else if (esAdmin && cita is not null)
             </div>
         </div>
 
+        @* ---------- Repuestos (solo administración) ---------- *@
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <strong><i class="bi bi-box-seam" aria-hidden="true"></i> Repuestos</strong>
+                    @if (EsEditable(cita.Estado))
+                    {
+                        <button class="btn btn-sm btn-primary" @onclick="AbrirAgregarRepuesto" disabled="@guardando">
+                            <i class="bi bi-plus-circle" aria-hidden="true"></i> Agregar repuesto
+                        </button>
+                    }
+                </div>
+                <div class="card-body">
+                    @if (!string.IsNullOrWhiteSpace(mensajeRepuesto))
+                    {
+                        <div class="alert alert-danger py-2" role="alert">
+                            <i class="bi bi-exclamation-triangle me-1"></i> @mensajeRepuesto
+                        </div>
+                    }
+
+                    @if (mostrarFormRepuesto)
+                    {
+                        <div class="border rounded-3 p-3 mb-3 bg-body-tertiary">
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-5">
+                                    <label class="form-label small mb-1" for="nuevoRepuestoId">Repuesto *</label>
+                                    <InputSelect id="nuevoRepuestoId" class="form-select" @bind-Value="nuevoRepuesto.RepuestoId">
+                                        <option value="0">Seleccione un repuesto…</option>
+                                        @foreach (var disponible in repuestosDisponibles)
+                                        {
+                                            <option value="@disponible.Id">
+                                                @disponible.Nombre@(string.IsNullOrWhiteSpace(disponible.Codigo) ? "" : $" · {disponible.Codigo}") — stock @disponible.Stock
+                                            </option>
+                                        }
+                                    </InputSelect>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small mb-1" for="nuevoRepuestoCantidad">Cantidad *</label>
+                                    <InputNumber id="nuevoRepuestoCantidad" class="form-control"
+                                                 @bind-Value="nuevoRepuesto.Cantidad" min="1" />
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="form-check mt-4">
+                                        <input class="form-check-input" type="checkbox" id="nuevoRepuestoCobrar"
+                                               checked="@nuevoRepuesto.CobrarAlCliente"
+                                               @onchange="ToggleCobroNuevo" />
+                                        <label class="form-check-label" for="nuevoRepuestoCobrar">Cobrar al cliente</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-2 d-flex gap-2">
+                                    <button type="button" class="btn btn-primary flex-fill"
+                                            @onclick="AgregarRepuesto" disabled="@guardando">Agregar</button>
+                                    <button type="button" class="btn btn-outline-secondary"
+                                            @onclick="CerrarAgregarRepuesto" disabled="@guardando">Cancelar</button>
+                                </div>
+                            </div>
+                            <div class="form-text mt-2">
+                                Al agregar se descuenta del stock. Por defecto el repuesto queda incluido en el
+                                precio acordado; marque «Cobrar al cliente» solo si se suma aparte.
+                            </div>
+                        </div>
+                    }
+
+                    @if (!cita.Repuestos.Any())
+                    {
+                        <p class="text-secondary mb-0">Sin repuestos asociados a esta cita.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Repuesto</th>
+                                        <th scope="col" class="text-center" style="width:110px;">Cantidad</th>
+                                        <th scope="col" class="text-end">Precio unit.</th>
+                                        <th scope="col" class="text-end">Subtotal</th>
+                                        <th scope="col" class="text-center">Cobrar</th>
+                                        <th scope="col" class="text-end">Costo</th>
+                                        <th scope="col" class="text-end"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var linea in cita.Repuestos)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <div class="fw-semibold">@linea.Nombre</div>
+                                                <div class="small text-muted">
+                                                    @(string.IsNullOrWhiteSpace(linea.Codigo) ? "Sin código" : linea.Codigo)
+                                                    @if (!linea.RepuestoActivo)
+                                                    {
+                                                        <span class="badge bg-secondary ms-1">Inactivo</span>
+                                                    }
+                                                </div>
+                                            </td>
+                                            <td class="text-center">
+                                                <input type="number" class="form-control form-control-sm text-center"
+                                                       min="1" value="@linea.Cantidad"
+                                                       disabled="@(guardando || !EsEditable(cita.Estado))"
+                                                       aria-label="Cantidad de @linea.Nombre"
+                                                       @onchange="e => CambiarCantidad(linea, e)" />
+                                            </td>
+                                            <td class="text-end kpi-numero">@Formatos.Moneda(linea.PrecioUnitario)</td>
+                                            <td class="text-end kpi-numero">@Formatos.Moneda(linea.Subtotal)</td>
+                                            <td class="text-center">
+                                                <input class="form-check-input" type="checkbox"
+                                                       checked="@linea.CobrarAlCliente"
+                                                       disabled="@(guardando || !EsEditable(cita.Estado))"
+                                                       aria-label="Cobrar @linea.Nombre al cliente"
+                                                       @onchange="e => CambiarCobro(linea, e)" />
+                                            </td>
+                                            <td class="text-end kpi-numero text-muted">@Formatos.Moneda(linea.CostoTotal)</td>
+                                            <td class="text-end">
+                                                @if (EsEditable(cita.Estado))
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                                            title="Quitar y devolver al stock"
+                                                            aria-label="Quitar @linea.Nombre"
+                                                            disabled="@guardando"
+                                                            @onclick="() => QuitarRepuesto(linea)">
+                                                        <i class="bi bi-trash" aria-hidden="true"></i>
+                                                    </button>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+                <div class="card-footer">
+                    <div class="d-flex flex-wrap justify-content-end column-gap-4 row-gap-1 small">
+                        <span>Servicio: <strong class="kpi-numero">@Formatos.Moneda(cita.PrecioAcordado)</strong></span>
+                        <span>Repuestos cobrados: <strong class="kpi-numero">@Formatos.Moneda(cita.RepuestosCobrados)</strong></span>
+                        <span>Total facturado: <strong class="kpi-numero">@Formatos.Moneda(cita.TotalFacturado)</strong></span>
+                        <span>Costo de repuestos: <strong class="kpi-numero">@Formatos.Moneda(cita.CostoRepuestos)</strong></span>
+                        <span>
+                            Utilidad bruta:
+                            <strong class="kpi-numero @(cita.UtilidadBruta < 0 ? "text-danger" : "text-success")">
+                                @Formatos.Moneda(cita.UtilidadBruta)
+                            </strong>
+                        </span>
+                    </div>
+                    <div class="small text-muted text-end mt-1">
+                        La utilidad bruta no descuenta mano de obra ni gastos generales.
+                    </div>
+                </div>
+            </div>
+        </div>
+
         @* ---------- Mecánico ---------- *@
         <div class="col-12 col-lg-6">
             <div class="card shadow-sm h-100">
@@ -392,7 +547,7 @@ else if (!esAdmin && citaMec is not null)
                 </div>
                 <div class="col-sm-6 col-lg-3">
                     <label class="form-label text-muted small mb-0">Registrada</label>
-                    <div>@citaMec.FechaCreacion.ToString("dd/MM/yyyy hh:mm tt", CultureInfo.InvariantCulture)</div>
+                    <div>@Formatos.FechaHora(citaMec.FechaCreacion)</div>
                 </div>
             </div>
         </div>
@@ -507,6 +662,45 @@ else if (!esAdmin && citaMec is not null)
                     else
                     {
                         <span>-</span>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @* ---------- Repuestos a instalar (sin precios ni costos) ---------- *@
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <strong><i class="bi bi-box-seam" aria-hidden="true"></i> Repuestos a instalar</strong>
+                </div>
+                <div class="card-body">
+                    @if (citaMec.Repuestos.Count == 0)
+                    {
+                        <p class="text-secondary mb-0">Esta cita no tiene repuestos asociados.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Repuesto</th>
+                                        <th scope="col">Código</th>
+                                        <th scope="col" class="text-end">Cantidad</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var repuesto in citaMec.Repuestos)
+                                    {
+                                        <tr>
+                                            <td>@repuesto.Nombre</td>
+                                            <td>@(string.IsNullOrWhiteSpace(repuesto.Codigo) ? "-" : repuesto.Codigo)</td>
+                                            <td class="text-end kpi-numero">@repuesto.Cantidad</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
                     }
                 </div>
             </div>

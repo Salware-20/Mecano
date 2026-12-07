@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Mecano.Entidad.DTOs.Auditoria;
+using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
 using Microsoft.AspNetCore.Components;
 
@@ -16,6 +17,9 @@ public partial class Auditoria : ComponentBase
 
     [Inject]
     private NavigationManager NavigationManager { get; set; } = default!;
+
+    [Inject]
+    private IReloj Reloj { get; set; } = default!;
 
     private readonly FiltroAuditoriaDTO filtro = new();
     private List<AuditoriaLogDTO> logs = new();
@@ -136,12 +140,12 @@ public partial class Auditoria : ComponentBase
             var muestraResult = await AuditoriaService.ObtenerPaginadoAsync(filtro, 1, 50);
             var muestra = muestraResult.Items;
 
-            var fechaHoy = DateTime.Now.ToString("dd/MM/yyyy");
+            var fechaHoy = Reloj.Hoy.ToString("dd/MM/yyyy");
             var subject = $"[Mecano] Reporte de Movimientos Críticos - {fechaHoy}";
 
             var sb = new StringBuilder();
             sb.AppendLine("Reporte de Movimientos Críticos — Mecano");
-            sb.AppendLine($"Fecha de generación: {DateTime.Now:dd/MM/yyyy HH:mm}");
+            sb.AppendLine($"Fecha de generación: {Formatos.FechaHoraConZona(Reloj.Ahora, Reloj.EtiquetaZona)}");
             sb.AppendLine($"Filtros aplicados: {DescribirFiltros()}");
             sb.AppendLine($"Total eventos coincidentes: {muestraResult.Total} (mostrando {muestra.Count} más recientes)");
             sb.AppendLine(new string('-', 60));
@@ -149,7 +153,7 @@ public partial class Auditoria : ComponentBase
 
             foreach (var item in muestra)
             {
-                sb.AppendLine($"[{item.FechaHora:dd/MM/yyyy HH:mm:ss}] {item.TipoAccion} | {item.EntidadAfectada} #{item.EntidadId ?? "-"} | Usuario: {item.UsuarioNombre ?? "-"}{(!string.IsNullOrWhiteSpace(item.UsuarioRol) ? $" ({RolVisible(item.UsuarioRol)})" : string.Empty)}");
+                sb.AppendLine($"[{Formatos.FechaHora(item.FechaHora)}] {item.TipoAccion} | {item.EntidadAfectada} #{item.EntidadId ?? "-"} | Usuario: {item.UsuarioNombre ?? "-"}{(!string.IsNullOrWhiteSpace(item.UsuarioRol) ? $" ({RolVisible(item.UsuarioRol)})" : string.Empty)}");
                 sb.AppendLine($"Detalles: {item.Detalles ?? "-"}");
                 sb.AppendLine(new string('-', 60));
             }

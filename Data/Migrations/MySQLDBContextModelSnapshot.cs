@@ -208,6 +208,49 @@ namespace Mecano.Data.Migrations
                     b.ToTable("CitaMecanico");
                 });
 
+            modelBuilder.Entity("Mecano.Entidad.Clases.CitaRepuesto", b =>
+                {
+                    b.Property<int>("CitaRepuestoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("CitaRepuestoId"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CitaId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("CobrarAlCliente")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
+                    b.Property<decimal>("CostoUnitario")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime>("FechaAgregado")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int>("RepuestoId")
+                        .HasColumnType("int");
+
+                    b.HasKey("CitaRepuestoId");
+
+                    b.HasIndex("RepuestoId");
+
+                    b.HasIndex("CitaId", "RepuestoId")
+                        .IsUnique();
+
+                    b.ToTable("CitaRepuesto");
+                });
+
             modelBuilder.Entity("Mecano.Entidad.Clases.Cliente", b =>
                 {
                     b.Property<int>("ClienteId")
@@ -380,6 +423,60 @@ namespace Mecano.Data.Migrations
                     b.ToTable("NotificacionLog");
                 });
 
+            modelBuilder.Entity("Mecano.Entidad.Clases.Repuesto", b =>
+                {
+                    b.Property<int>("RepuestoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("RepuestoId"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<decimal>("Costo")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("FechaActualizacion")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<decimal>("PrecioVenta")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int>("Stock")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StockMinimo")
+                        .HasColumnType("int");
+
+                    b.HasKey("RepuestoId");
+
+                    b.HasIndex("Activo");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique();
+
+                    b.ToTable("Repuesto");
+                });
+
             modelBuilder.Entity("Mecano.Entidad.Clases.Servicio", b =>
                 {
                     b.Property<int>("ServicioId")
@@ -515,6 +612,25 @@ namespace Mecano.Data.Migrations
                     b.Navigation("Mecanico");
                 });
 
+            modelBuilder.Entity("Mecano.Entidad.Clases.CitaRepuesto", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Cita", "Cita")
+                        .WithMany("Repuestos")
+                        .HasForeignKey("CitaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Repuesto", "Repuesto")
+                        .WithMany("Citas")
+                        .HasForeignKey("RepuestoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Cita");
+
+                    b.Navigation("Repuesto");
+                });
+
             modelBuilder.Entity("Mecano.Entidad.Clases.Comentario", b =>
                 {
                     b.HasOne("Mecano.Entidad.Clases.Cliente", "Cliente")
@@ -580,6 +696,8 @@ namespace Mecano.Data.Migrations
                     b.Navigation("CitaMecanicos");
 
                     b.Navigation("Notificaciones");
+
+                    b.Navigation("Repuestos");
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Cliente", b =>
@@ -594,6 +712,11 @@ namespace Mecano.Data.Migrations
             modelBuilder.Entity("Mecano.Entidad.Clases.Mecanico", b =>
                 {
                     b.Navigation("CitaMecanicos");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Repuesto", b =>
+                {
+                    b.Navigation("Citas");
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Servicio", b =>

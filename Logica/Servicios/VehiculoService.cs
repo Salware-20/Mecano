@@ -14,15 +14,18 @@ public class VehiculoService : IVehiculoService
     private readonly IDbContextFactory<MySQLDBContext> _factory;
     private readonly ILogger<VehiculoService> _logger;
     private readonly IAuditoriaService _auditoria;
+    private readonly IReloj _reloj;
 
     public VehiculoService(
         IDbContextFactory<MySQLDBContext> factory,
         ILogger<VehiculoService> logger,
-        IAuditoriaService auditoria)
+        IAuditoriaService auditoria,
+        IReloj reloj)
     {
         _factory   = factory;
         _logger    = logger;
         _auditoria = auditoria;
+        _reloj     = reloj;
     }
 
     // ~~~ READ (por cliente) ~~~
@@ -199,7 +202,7 @@ public class VehiculoService : IVehiculoService
         }
 
         // Bloquear si hay citas futuras (Fecha >= hoy y Estado no Cancelado/Finalizado)
-        var hoy = DateTime.Today;
+        var hoy = _reloj.Hoy;
         var citasFuturas = await context.Cita.CountAsync(c =>
             c.VehiculoId == vehiculoId
             && c.Fecha >= hoy

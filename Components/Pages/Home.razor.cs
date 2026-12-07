@@ -68,7 +68,7 @@ public partial class Home : ComponentBase, IDisposable
         mensajeError = null;
         try
         {
-            resumen = await DashboardService.ObtenerResumenDiarioAsync(DateTime.Today);
+            resumen = await DashboardService.ObtenerResumenDiarioAsync(Reloj.Hoy);
 
             // Abre la primera pestaña que sí tiene citas para no arrancar en vacío.
             PestanaActiva = resumen.CitasHoy.Conteos.Find(c => c.Conteo > 0)?.Estado
@@ -124,7 +124,7 @@ public partial class Home : ComponentBase, IDisposable
 
     private (DateTime Inicio, DateTime Fin) RangoActual()
     {
-        var hoy = DateTime.Today;
+        var hoy = Reloj.Hoy;
         var lunes = hoy.AddDays(-(((int)hoy.DayOfWeek + 6) % 7)); // semana lun…dom
         var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
         return periodo == PeriodoGrafico.Semana

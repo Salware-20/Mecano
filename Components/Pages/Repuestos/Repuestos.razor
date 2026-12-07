@@ -1,0 +1,360 @@
+@page "/repuestos"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Administrador")]
+@using Mecano.Entidad.Constantes
+@using Mecano.Entidad.DTOs.Repuestos
+@inject IRepuestoService RepuestoService
+
+<PageTitle>Repuestos - Mecano</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="mb-0"><i class="bi bi-box-seam" aria-hidden="true"></i> Repuestos e inventario</h1>
+        <p class="text-muted mb-0">Catálogo de artículos, existencias y valores de compra/venta.</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(mensajeExito))
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @mensajeExito
+        <button type="button" class="btn-close" @onclick="() => mensajeExito = null" aria-label="Cerrar"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(mensajeError) && !HayModalAbierto)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @mensajeError
+        <button type="button" class="btn-close" @onclick="() => mensajeError = null" aria-label="Cerrar"></button>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-header">
+        <div class="row g-2 align-items-center">
+            <div class="col-lg-4">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                    <input type="text" class="form-control" placeholder="Buscar por nombre o código..."
+                           aria-label="Buscar repuestos"
+                           value="@terminoBusqueda" @oninput="OnBuscarCambio" />
+                    @if (!string.IsNullOrEmpty(terminoBusqueda))
+                    {
+                        <button class="btn btn-outline-secondary" type="button" title="Limpiar búsqueda"
+                                @onclick="LimpiarBusqueda">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    }
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <select class="form-select" aria-label="Filtrar por estado"
+                        value="@((int)filtro)" @onchange="CambiarFiltro">
+                    <option value="@((int)FiltroActivo.Activos)">Activos</option>
+                    <option value="@((int)FiltroActivo.Inactivos)">Inactivos</option>
+                    <option value="@((int)FiltroActivo.Todos)">Todos</option>
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="form-check form-switch mt-2">
+                    <input class="form-check-input" type="checkbox" id="chkBajoStock"
+                           checked="@soloBajoStock" @onchange="CambiarSoloBajoStock" />
+                    <label class="form-check-label" for="chkBajoStock">Solo bajo stock</label>
+                </div>
+            </div>
+            <div class="col-lg-2 d-grid d-lg-flex justify-content-lg-end">
+                <button class="btn btn-primary" @onclick="AbrirCrear">
+                    <i class="bi bi-plus-circle" aria-hidden="true"></i> Nuevo repuesto
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-body">
+        @if (cargando)
+        {
+            <div class="text-center py-4">
+                <div class="spinner-border" role="status"><span class="visually-hidden">Cargando...</span></div>
+            </div>
+        }
+        else if (!Visibles.Any())
+        {
+            <div class="alert alert-info mb-0">@TextoVacio()</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Repuesto</th>
+                            <th>Código</th>
+                            <th class="text-end">Costo</th>
+                            <th class="text-end">Precio venta</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-center">Mínimo</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Visibles)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@r.Nombre</div>
+                                    @if (!string.IsNullOrWhiteSpace(r.Descripcion))
+                                    {
+                                        <div class="small text-muted">@r.Descripcion</div>
+                                    }
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(r.Codigo) ? "-" : r.Codigo)</td>
+                                <td class="text-end kpi-numero">@Formatos.Moneda(r.Costo)</td>
+                                <td class="text-end kpi-numero">@Formatos.Moneda(r.PrecioVenta)</td>
+                                <td class="text-center">
+                                    @if (r.Stock <= 0)
+                                    {
+                                        <span class="badge bg-danger" title="Sin existencias">@r.Stock</span>
+                                    }
+                                    else if (r.BajoStock)
+                                    {
+                                        <span class="badge bg-warning text-dark" title="Bajo stock">@r.Stock</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-status-success">@r.Stock</span>
+                                    }
+                                </td>
+                                <td class="text-center text-muted">@r.StockMinimo</td>
+                                <td class="text-center">
+                                    @if (r.Activo)
+                                    {
+                                        <span class="badge bg-success">Activo</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Inactivo</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-primary me-1" title="Editar"
+                                            @onclick="() => AbrirEditar(r)">
+                                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-secondary me-1" title="Ajustar stock"
+                                            @onclick="() => AbrirAjuste(r)">
+                                        <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+                                    </button>
+                                    @if (r.Activo)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" title="Desactivar"
+                                                @onclick="() => ConfirmarCambioEstado(r)">
+                                            <i class="bi bi-slash-circle" aria-hidden="true"></i>
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline-success" title="Reactivar"
+                                                @onclick="() => ConfirmarCambioEstado(r)">
+                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (!cargando && repuestos.Any())
+    {
+        <div class="card-footer small text-muted d-flex flex-wrap justify-content-between gap-2">
+            <span>@Visibles.Count repuesto(s) visible(s) · @repuestos.Count(r => r.BajoStock && r.Activo) con bajo stock</span>
+            <span>Valor del inventario a costo: <strong>@Formatos.Moneda(repuestos.Sum(r => r.Costo * r.Stock))</strong></span>
+        </div>
+    }
+</div>
+
+@* ---------- Modal crear/editar ---------- *@
+@if (mostrarModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,.5);">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <EditForm Model="modelo" OnValidSubmit="Guardar" FormName="repuestoForm">
+                    <DataAnnotationsValidator />
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="bi bi-box-seam" aria-hidden="true"></i>
+                            @(esEdicion ? "Editar repuesto" : "Nuevo repuesto")
+                        </h5>
+                        <button type="button" class="btn-close" @onclick="CerrarModal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if (!string.IsNullOrEmpty(mensajeError))
+                        {
+                            <div class="alert alert-danger">@mensajeError</div>
+                        }
+
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label class="form-label" for="repNombre">Nombre *</label>
+                                <InputText id="repNombre" class="form-control" @bind-Value="modelo.Nombre"
+                                           placeholder="Ej. Pastillas de freno delanteras" />
+                                <ValidationMessage For="() => modelo.Nombre" class="text-danger small" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="repCodigo">Código</label>
+                                <InputText id="repCodigo" class="form-control" @bind-Value="modelo.Codigo"
+                                           placeholder="SKU interno" style="text-transform:uppercase;" />
+                                <ValidationMessage For="() => modelo.Codigo" class="text-danger small" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="repDescripcion">Descripción</label>
+                                <InputTextArea id="repDescripcion" class="form-control" rows="2"
+                                               @bind-Value="modelo.Descripcion" placeholder="Detalle opcional" />
+                                <ValidationMessage For="() => modelo.Descripcion" class="text-danger small" />
+                            </div>
+                            <div class="col-sm-6 col-lg-3">
+                                <label class="form-label" for="repCosto">Costo unitario *</label>
+                                <InputNumber id="repCosto" class="form-control" @bind-Value="modelo.Costo"
+                                             min="0" step="0.01" />
+                                <ValidationMessage For="() => modelo.Costo" class="text-danger small" />
+                            </div>
+                            <div class="col-sm-6 col-lg-3">
+                                <label class="form-label" for="repPrecio">Precio de venta *</label>
+                                <InputNumber id="repPrecio" class="form-control" @bind-Value="modelo.PrecioVenta"
+                                             min="0" step="0.01" />
+                                <ValidationMessage For="() => modelo.PrecioVenta" class="text-danger small" />
+                            </div>
+                            @if (!esEdicion)
+                            {
+                                <div class="col-sm-6 col-lg-3">
+                                    <label class="form-label" for="repStock">Stock inicial *</label>
+                                    <InputNumber id="repStock" class="form-control" @bind-Value="modelo.StockInicial" min="0" />
+                                    <ValidationMessage For="() => modelo.StockInicial" class="text-danger small" />
+                                </div>
+                            }
+                            <div class="col-sm-6 col-lg-3">
+                                <label class="form-label" for="repMinimo">Stock mínimo *</label>
+                                <InputNumber id="repMinimo" class="form-control" @bind-Value="modelo.StockMinimo" min="0" />
+                                <ValidationMessage For="() => modelo.StockMinimo" class="text-danger small" />
+                            </div>
+                        </div>
+
+                        <p class="small text-muted mb-0 mt-3">
+                            <i class="bi bi-info-circle" aria-hidden="true"></i>
+                            Cambiar el costo o el precio no reescribe las citas ya registradas: cada línea
+                            conserva los valores vigentes cuando se agregó.
+                            @if (esEdicion)
+                            {
+                                <span> El stock se modifica con el botón «Ajustar stock».</span>
+                            }
+                        </p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="CerrarModal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" disabled="@guardando">
+                            @if (guardando)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                            }
+                            Guardar
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@* ---------- Modal ajuste de stock ---------- *@
+@if (repuestoAjuste is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <EditForm Model="ajuste" OnValidSubmit="GuardarAjuste" FormName="ajusteStockForm">
+                    <DataAnnotationsValidator />
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Ajustar stock</h5>
+                        <button type="button" class="btn-close" @onclick="CerrarAjuste" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if (!string.IsNullOrEmpty(mensajeError))
+                        {
+                            <div class="alert alert-danger">@mensajeError</div>
+                        }
+
+                        <p class="mb-3">
+                            <strong>@repuestoAjuste.Nombre</strong><br />
+                            <span class="text-muted small">Stock actual: @repuestoAjuste.Stock · Mínimo: @repuestoAjuste.StockMinimo</span>
+                        </p>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="ajusteCantidad">Cantidad del ajuste *</label>
+                            <InputNumber id="ajusteCantidad" class="form-control" @bind-Value="ajuste.Cantidad" />
+                            <div class="form-text">Positivo para entradas, negativo para salidas. No puede dejar el stock en negativo.</div>
+                            <ValidationMessage For="() => ajuste.Cantidad" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-0">
+                            <label class="form-label" for="ajusteMotivo">Motivo *</label>
+                            <InputText id="ajusteMotivo" class="form-control" @bind-Value="ajuste.Motivo"
+                                       placeholder="Ej. compra a proveedor, merma, conteo físico" />
+                            <ValidationMessage For="() => ajuste.Motivo" class="text-danger small" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="CerrarAjuste">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" disabled="@guardando">Aplicar ajuste</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@* ---------- Modal confirmar activar/desactivar ---------- *@
+@if (repuestoEstado is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        @(repuestoEstado.Activo ? "Desactivar repuesto" : "Reactivar repuesto")
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="CancelarCambioEstado" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrEmpty(mensajeError))
+                    {
+                        <div class="alert alert-danger">@mensajeError</div>
+                    }
+                    else if (repuestoEstado.Activo)
+                    {
+                        <p>¿Desactivar <strong>@repuestoEstado.Nombre</strong>?</p>
+                        <p class="text-muted small mb-0">
+                            Dejará de ofrecerse para citas nuevas. Las citas y líneas históricas se conservan.
+                        </p>
+                    }
+                    else
+                    {
+                        <p>¿Reactivar <strong>@repuestoEstado.Nombre</strong>?</p>
+                        <p class="text-muted small mb-0">Volverá a estar disponible para asociarlo a citas.</p>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CancelarCambioEstado">Cancelar</button>
+                    <button type="button" class="btn @(repuestoEstado.Activo ? "btn-danger" : "btn-success")"
+                            @onclick="CambiarEstadoConfirmado" disabled="@guardando">
+                        @(repuestoEstado.Activo ? "Desactivar" : "Reactivar")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

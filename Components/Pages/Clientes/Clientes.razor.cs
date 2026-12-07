@@ -2,6 +2,7 @@ using Mecano.Entidad.Clases;
 using Mecano.Entidad.Constantes;
 using Mecano.Entidad.DTOs;
 using Mecano.Entidad.DTOs.Cliente;
+using Mecano.Entidad.Utilidades;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using System.Security.Claims;
@@ -10,6 +11,9 @@ namespace Mecano.Components.Pages.Clientes;
 
 public partial class Clientes : ComponentBase, IDisposable
 {
+    [Inject]
+    private IReloj Reloj { get; set; } = default!;
+
     private List<ClienteDTO> clientes = new();
     private bool cargando = true;
     private bool guardando;
@@ -277,7 +281,7 @@ public partial class Clientes : ComponentBase, IDisposable
         {
             var citas = await CitaService.ObtenerPorClienteAsync(cliente.Id);
             citasFuturas = citas.Count(c =>
-                c.Fecha >= DateTime.Today
+                c.Fecha >= Reloj.Hoy
                 && c.Estado != EstadoCita.Cancelado
                 && c.Estado != EstadoCita.Finalizado);
         }

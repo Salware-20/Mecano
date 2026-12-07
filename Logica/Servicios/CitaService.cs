@@ -9,6 +9,7 @@ using Mecano.Data;
 using Mecano.Entidad.Clases;
 using Mecano.Entidad.DTOs;
 using Mecano.Entidad.DTOs.Mecanico;
+using Mecano.Entidad.DTOs.Repuestos;
 using Mecano.Entidad.Excepciones;
 using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
@@ -20,15 +21,18 @@ public class CitaService : ICitaService
     private readonly IDbContextFactory<MySQLDBContext> _factory;
     private readonly ILogger<CitaService> _logger;
     private readonly IAuditoriaService _auditoria;
+    private readonly IReloj _reloj;
 
     public CitaService(
         IDbContextFactory<MySQLDBContext> factory,
         ILogger<CitaService> logger,
-        IAuditoriaService auditoria)
+        IAuditoriaService auditoria,
+        IReloj reloj)
     {
         _factory   = factory;
         _logger    = logger;
         _auditoria = auditoria;
+        _reloj     = reloj;
     }
 
     public async Task<Cita> AgendarCitaAsync(AgendarCitaDTO dto)
@@ -78,7 +82,7 @@ public class CitaService : ICitaService
 
         // Reglas de agenda (defensa en profundidad: la UI ya las restringe, pero el
         // servicio es la última barrera ante llamadas directas o datos manipulados).
-        if (dto.Fecha.Date < DateTime.Today)
+        if (dto.Fecha.Date < _reloj.Hoy)
         {
             throw new InvalidOperationException("No se pueden agendar citas en fechas pasadas.");
         }
@@ -96,7 +100,7 @@ public class CitaService : ICitaService
             throw new InvalidOperationException("El horario de atención es de 8:00 a. m. a 6:00 p. m.");
         }
 
-        if (dto.Fecha.Date == DateTime.Today && dto.HoraInicio <= TimeOnly.FromDateTime(DateTime.Now))
+        if (dto.Fecha.Date == _reloj.Hoy && dto.HoraInicio <= TimeOnly.FromDateTime(_reloj.Ahora))
         {
             throw new InvalidOperationException("No se pueden agendar citas en horarios que ya pasaron.");
         }
@@ -151,7 +155,7 @@ public class CitaService : ICitaService
                 HoraInicio = dto.HoraInicio,
                 HoraFin = horaFin,
                 Estado = EstadoCita.Pendiente,
-                FechaCreacion = DateTime.Now,
+                FechaCreacion = _reloj.Ahora,
                 CitaMecanicos = mecanicosIds
                     .Select(id => new CitaMecanico { MecanicoId = id })
                     .ToList()
@@ -178,9 +182,12 @@ public class CitaService : ICitaService
 
     public async Task CancelarCitaAsync(int citaId)
     {
-        using var context = await _factory.CreateDbContextAsync();
-        var cita = await context.Cita.FindAsync(citaId);
-        
+        await using var context = await _factory.CreateDbContextAsync();
+
+        var cita = await context.Cita
+            .Include(c => c.Repuestos)
+            .FirstOrDefaultAsync(c => c.CitaId == citaId);
+
         if (cita == null)
         {
             throw new InvalidOperationException($"La cita con ID {citaId} no existe.");
@@ -194,9 +201,33 @@ public class CitaService : ICitaService
         }
 
         var origen = cita.Estado;
-        cita.Estado = EstadoCita.Cancelado;
-        await context.SaveChangesAsync();
-        await RegistrarCancelacionAsync(cita, origen, mecanicoId: null);
+        await using var transaction = await context.Database.BeginTransactionAsync();
+
+        try
+        {
+            // Actualización condicional: si otra sesión cambió el estado entre la
+            // lectura y la escritura, no se devuelve stock dos veces.
+            var afectadas = await context.Cita
+                .Where(c => c.CitaId == citaId && c.Estado == origen)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Estado, EstadoCita.Cancelado));
+
+            if (afectadas == 0)
+            {
+                throw new InvalidOperationException(
+                    "La cita cambió de estado mientras se cancelaba. Actualice la página e intente de nuevo.");
+            }
+
+            // Los repuestos reservados vuelven al inventario: la cita no se ejecutó.
+            await DevolverStockRepuestosAsync(context, cita);
+
+            await transaction.CommitAsync();
+            await RegistrarCancelacionAsync(cita, origen, mecanicoId: null);
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<List<Cita>> ObtenerPorRangoAsync(DateTime inicio, DateTime fin)
@@ -208,6 +239,8 @@ public class CitaService : ICitaService
             .Include(c => c.Servicio)
             .Include(c => c.CitaMecanicos)
                 .ThenInclude(cm => cm.Mecanico)
+            .Include(c => c.Repuestos)
+                .ThenInclude(cr => cr.Repuesto)
             .Where(c => c.Fecha >= inicio.Date && c.Fecha <= fin.Date)
             .AsNoTracking()
             .ToListAsync();
@@ -366,6 +399,23 @@ public class CitaService : ICitaService
                         EspecialidadNombre = cm.Mecanico.Especialidad != null ? cm.Mecanico.Especialidad.Nombre : null,
                         Activo             = cm.Mecanico.Activo
                     })
+                    .ToList(),
+
+                Repuestos = c.Repuestos
+                    .OrderBy(cr => cr.Repuesto.Nombre)
+                    .Select(cr => new CitaRepuestoDTO
+                    {
+                        Id = cr.CitaRepuestoId,
+                        RepuestoId = cr.RepuestoId,
+                        Nombre = cr.Repuesto.Nombre,
+                        Codigo = cr.Repuesto.Codigo,
+                        Cantidad = cr.Cantidad,
+                        PrecioUnitario = cr.PrecioUnitario,
+                        CostoUnitario = cr.CostoUnitario,
+                        CobrarAlCliente = cr.CobrarAlCliente,
+                        RepuestoActivo = cr.Repuesto.Activo,
+                        StockActual = cr.Repuesto.Stock
+                    })
                     .ToList()
             })
             .FirstOrDefaultAsync();
@@ -488,7 +538,7 @@ public class CitaService : ICitaService
         if (servicio is null)
             throw new InvalidOperationException($"Servicio con ID {cita.ServicioId} no existe.");
 
-        if (dto.Fecha.Date < DateTime.Today)
+        if (dto.Fecha.Date < _reloj.Hoy)
             throw new InvalidOperationException("No se pueden reprogramar citas a fechas pasadas.");
 
         if (dto.Fecha.DayOfWeek == DayOfWeek.Sunday)
@@ -500,7 +550,7 @@ public class CitaService : ICitaService
         if (dto.HoraInicio < apertura || dto.HoraInicio >= cierre)
             throw new InvalidOperationException("El horario de atención es de 8:00 a. m. a 6:00 p. m.");
 
-        if (dto.Fecha.Date == DateTime.Today && dto.HoraInicio <= TimeOnly.FromDateTime(DateTime.Now))
+        if (dto.Fecha.Date == _reloj.Hoy && dto.HoraInicio <= TimeOnly.FromDateTime(_reloj.Ahora))
             throw new InvalidOperationException("No se pueden reprogramar citas a horarios que ya pasaron.");
 
         var horaFin = dto.HoraInicio.AddMinutes(servicio.DuracionMinutos);
@@ -560,6 +610,7 @@ public class CitaService : ICitaService
 
         var cita = await context.Cita
             .Include(c => c.CitaMecanicos)
+            .Include(c => c.Repuestos)
             .FirstOrDefaultAsync(c => c.CitaId == citaId);
 
         if (cita == null) return false;
@@ -605,8 +656,32 @@ public class CitaService : ICitaService
         }
 
         var origen = cita.Estado;
-        cita.Estado = destino;
-        await context.SaveChangesAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+
+        try
+        {
+            // Actualización condicional: evita que dos transiciones simultáneas
+            // pisen el estado y, en cancelaciones, que el stock se devuelva dos veces.
+            var afectadas = await context.Cita
+                .Where(c => c.CitaId == citaId && c.Estado == origen)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.Estado, destino));
+
+            if (afectadas == 0)
+            {
+                throw new InvalidOperationException(
+                    "La cita cambió de estado mientras se actualizaba. Actualice la página e intente de nuevo.");
+            }
+
+            if (destino == EstadoCita.Cancelado)
+                await DevolverStockRepuestosAsync(context, cita);
+
+            await transaction.CommitAsync();
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
 
         _logger.LogInformation("Cita {Id}: {Origen} → {Destino} ({Quien}).",
             cita.CitaId, TextoEstado(origen), TextoEstado(destino),
@@ -628,15 +703,34 @@ public class CitaService : ICitaService
         return true;
     }
 
+    /// <summary>
+    /// Devuelve al inventario todos los repuestos de la cita. Se ejecuta dentro de
+    /// la misma transacción que cambia el estado: si la cancelación falla, el stock
+    /// también se revierte.
+    /// </summary>
+    private static async Task DevolverStockRepuestosAsync(MySQLDBContext context, Cita cita)
+    {
+        foreach (var grupo in cita.Repuestos.GroupBy(cr => cr.RepuestoId))
+        {
+            var cantidad = grupo.Sum(cr => cr.Cantidad);
+
+            await context.Repuesto
+                .Where(r => r.RepuestoId == grupo.Key)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Stock, r => r.Stock + cantidad));
+        }
+    }
+
     // ~~~ CANCELACIÓN (Regla #5) ~~~
     // La marca de tardía se decide SIEMPRE en el servidor: la UI solo avisa.
     // La comparten las dos entradas de cancelación (TransicionarEstadoAsync y
     // CancelarCitaAsync) para que ninguna ruta omita el registro.
     private Task RegistrarCancelacionAsync(Cita cita, EstadoCita origen, int? mecanicoId)
-    {
-        var inicio = ReglasCita.InicioProgramado(cita.Fecha, cita.HoraInicio);
-        var ahora = DateTime.Now;
+    {        var inicio = ReglasCita.InicioProgramado(cita.Fecha, cita.HoraInicio);
+        var ahora = _reloj.Ahora;
+        var repuestos = cita.Repuestos.Sum(cr => cr.Cantidad);
         var detalles = $"Cita #{cita.CitaId} cancelada ({TextoEstado(origen)} → Cancelada)";
+        if (repuestos > 0)
+            detalles += $" · {repuestos} repuesto(s) devuelto(s) al stock";
 
         if (!ReglasCita.EsCancelacionTardia(inicio, ahora))
         {
@@ -753,6 +847,17 @@ public class CitaService : ICitaService
                 ServicioActivo = c.Servicio != null && c.Servicio.Activo,
                 MecanicosNombres = c.CitaMecanicos
                     .Select(cm => cm.Mecanico.Nombre)
+                    .ToList(),
+
+                Repuestos = c.Repuestos
+                    .OrderBy(cr => cr.Repuesto.Nombre)
+                    .Select(cr => new CitaRepuestoMecanicoDTO
+                    {
+                        RepuestoId = cr.RepuestoId,
+                        Nombre = cr.Repuesto.Nombre,
+                        Codigo = cr.Repuesto.Codigo,
+                        Cantidad = cr.Cantidad
+                    })
                     .ToList()
             })
             .FirstOrDefaultAsync();

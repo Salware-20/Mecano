@@ -28,13 +28,40 @@ namespace Mecano.Entidad.DTOs.Dashboard
         // Facturado = citas Finalizado. Proyectado = Pendiente + Confirmado + EnProceso.
         // Cancelado = citas Cancelado (no es ingreso; se muestra como no realizado).
 
-        /// <summary>Suma de <c>PrecioAcordado</c> de las citas finalizadas del período.</summary>
+        /// <summary>
+        /// Ingresos facturados del período: <c>PrecioAcordado</c> de las citas
+        /// finalizadas más los repuestos marcados para cobrar al cliente.
+        /// </summary>
         public decimal IngresosFacturados { get; set; }
 
-        /// <summary>Suma de <c>PrecioAcordado</c> de las citas activas del período.</summary>
+        /// <summary>Parte de <see cref="IngresosFacturados"/> que corresponde solo al servicio.</summary>
+        public decimal IngresosServiciosFacturados { get; set; }
+
+        /// <summary>Parte de <see cref="IngresosFacturados"/> que corresponde a repuestos cobrados.</summary>
+        public decimal RepuestosCobrados { get; set; }
+
+        /// <summary>Costo de todos los repuestos de las citas finalizadas del período.</summary>
+        public decimal CostoRepuestos { get; set; }
+
+        /// <summary>Utilidad bruta = ingresos facturados − costo de repuestos.</summary>
+        public decimal UtilidadBruta { get; set; }
+
+        /// <summary>Utilidad bruta como porcentaje de los ingresos facturados; 0 si no hay ingresos.</summary>
+        public decimal MargenBruto { get; set; }
+
+        /// <summary>
+        /// Ingresos proyectados: <c>PrecioAcordado</c> de las citas activas más los
+        /// repuestos marcados para cobrar.
+        /// </summary>
         public decimal IngresosProyectados { get; set; }
 
-        /// <summary>Suma de <c>PrecioAcordado</c> de las citas canceladas (no realizado).</summary>
+        /// <summary>Parte de <see cref="IngresosProyectados"/> que corresponde a repuestos cobrados.</summary>
+        public decimal RepuestosProyectados { get; set; }
+
+        /// <summary>
+        /// Monto no realizado de las citas canceladas (servicio más repuestos marcados
+        /// para cobrar). No es un ingreso ni un costo devengado.
+        /// </summary>
         public decimal MontoNoRealizado { get; set; }
 
         public int CitasFacturadas { get; set; }
@@ -49,5 +76,8 @@ namespace Mecano.Entidad.DTOs.Dashboard
 
         /// <summary>Ingresos facturados por fecha del servicio, en orden ascendente.</summary>
         public List<IngresoPorDiaDTO> IngresosPorDia { get; set; } = new();
+
+        /// <summary>Repuestos usados en citas finalizadas, ordenados por utilidad descendente.</summary>
+        public List<ResumenRepuestoDTO> RepuestosDelPeriodo { get; set; } = new();
     }
 }

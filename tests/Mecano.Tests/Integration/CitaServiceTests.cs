@@ -1,6 +1,7 @@
 using Mecano.Entidad.Clases;
 using Mecano.Entidad.DTOs;
 using Mecano.Entidad.Excepciones;
+using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Servicios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -347,15 +348,18 @@ public class CitaServiceTests : IAsyncLifetime
     private CitaService CrearCitaService()
     {
         var factory = new TestDbContextFactory(_fixture.ConnectionString!);
+        var reloj = new RelojTaller(TimeProvider.System, TimeZoneInfo.Local);
         var auditoria = new AuditoriaService(
             factory,
             new FakeAuthenticationStateProvider(),
-            NullLogger<AuditoriaService>.Instance);
+            NullLogger<AuditoriaService>.Instance,
+            reloj);
 
         return new CitaService(
             factory,
             NullLogger<CitaService>.Instance,
-            auditoria);
+            auditoria,
+            reloj);
     }
 
     private AgendarCitaDTO NuevaCita(

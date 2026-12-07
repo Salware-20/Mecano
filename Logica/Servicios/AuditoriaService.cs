@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Mecano.Data;
 using Mecano.Entidad.Clases;
 using Mecano.Entidad.DTOs.Auditoria;
+using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -18,15 +19,18 @@ namespace Mecano.Logica.Servicios
         private readonly IDbContextFactory<MySQLDBContext> _factory;
         private readonly AuthenticationStateProvider _authStateProvider;
         private readonly ILogger<AuditoriaService> _logger;
+        private readonly IReloj _reloj;
 
         public AuditoriaService(
             IDbContextFactory<MySQLDBContext> factory,
             AuthenticationStateProvider authStateProvider,
-            ILogger<AuditoriaService> logger)
+            ILogger<AuditoriaService> logger,
+            IReloj reloj)
         {
             _factory = factory;
             _authStateProvider = authStateProvider;
             _logger = logger;
+            _reloj = reloj;
         }
 
         /// <summary>
@@ -83,7 +87,7 @@ namespace Mecano.Logica.Servicios
 
             context.AuditoriaLogs.Add(new AuditoriaLog
             {
-                FechaHora       = DateTime.Now,
+                FechaHora       = _reloj.Ahora,
                 TipoAccion      = tipoAccion,
                 UsuarioId       = usuarioId,
                 UsuarioNombre   = usuarioNombre,

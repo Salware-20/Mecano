@@ -20,5 +20,20 @@ namespace Mecano.Entidad.DTOs.Reportes
         public string MecanicosNombres { get; set; } = string.Empty;
         public EstadoCita Estado { get; set; }
         public decimal PrecioAcordado { get; set; }
+
+        /// <summary>Resumen legible de las líneas de repuesto, con su cantidad y si se cobraron.</summary>
+        public string RepuestosDetalle { get; set; } = string.Empty;
+
+        /// <summary>Repuestos de la cita marcados para cobrar al cliente.</summary>
+        public decimal RepuestosCobrados { get; set; }
+
+        /// <summary>Costo de todos los repuestos de la cita (se cobren o no).</summary>
+        public decimal CostoRepuestos { get; set; }
+
+        /// <summary>Precio acordado más repuestos cobrados.</summary>
+        public decimal TotalFacturado { get; set; }
+
+        /// <summary>Total facturado menos costo de repuestos. No descuenta mano de obra ni gastos.</summary>
+        public decimal UtilidadBruta { get; set; }
     }
 }
