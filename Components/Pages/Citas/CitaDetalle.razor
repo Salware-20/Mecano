@@ -4,6 +4,7 @@
 @using System.Globalization
 @using System.Security.Claims
 @using Mecano.Entidad.Constantes
+@using Mecano.Entidad.DTOs.Repuestos
 @using Mecano.Entidad.Utilidades
 @inject ICitaService CitaService
 @inject ICitaRepuestoService CitaRepuestoService
@@ -333,15 +334,18 @@ else if (esAdmin && cita is not null)
                             <div class="row g-2 align-items-end">
                                 <div class="col-md-5">
                                     <label class="form-label small mb-1" for="nuevoRepuestoId">Repuesto *</label>
-                                    <InputSelect id="nuevoRepuestoId" class="form-select" @bind-Value="nuevoRepuesto.RepuestoId">
-                                        <option value="0">Seleccione un repuesto…</option>
-                                        @foreach (var disponible in repuestosDisponibles)
-                                        {
-                                            <option value="@disponible.Id">
-                                                @disponible.Nombre@(string.IsNullOrWhiteSpace(disponible.Codigo) ? "" : $" · {disponible.Codigo}") — stock @disponible.Stock
-                                            </option>
-                                        }
-                                    </InputSelect>
+                                    <SelectorBuscable TItem="RepuestoDTO"
+                                                      TValue="int"
+                                                      Id="nuevoRepuestoId"
+                                                      Items="repuestosDisponibles"
+                                                      GetLabel="r => r.Nombre"
+                                                      GetValue="r => r.Id"
+                                                      GetSearchText="BuscarRepuesto"
+                                                      GetDescription="DescribirRepuesto"
+                                                      @bind-Value="nuevoRepuesto.RepuestoId"
+                                                      Placeholder="Seleccione un repuesto…"
+                                                      Disabled="guardando"
+                                                      MensajeSinOpciones="No hay repuestos disponibles." />
                                 </div>
                                 <div class="col-md-2">
                                     <label class="form-label small mb-1" for="nuevoRepuestoCantidad">Cantidad *</label>

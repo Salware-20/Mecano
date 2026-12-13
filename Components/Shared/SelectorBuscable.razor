@@ -1,0 +1,113 @@
+@typeparam TItem
+@typeparam TValue
+
+<div class="selector-buscable" @ref="_raiz">
+    <div class="selector-buscable-control @(PuedeLimpiar ? "con-limpiar" : null)">
+        <i class="bi bi-search selector-buscable-icono" aria-hidden="true"></i>
+
+        <input @ref="_entrada"
+               id="@IdCampo"
+               type="text"
+               class="form-control selector-buscable-input @ClaseValidacion"
+               role="combobox"
+               autocomplete="off"
+               spellcheck="false"
+               placeholder="@Placeholder"
+               value="@_texto"
+               disabled="@Disabled"
+               aria-autocomplete="list"
+               aria-haspopup="listbox"
+               aria-expanded="@(_abierto ? "true" : "false")"
+               aria-controls="@(_abierto ? IdLista : null)"
+               aria-activedescendant="@IdActivo"
+               aria-label="@AriaLabel"
+               aria-invalid="@(_campoInvalido ? "true" : null)"
+               @onfocus="AlEnfocar"
+               @oninput="AlEscribir"
+               @onclick="AlHacerClic"
+               @onkeydown="AlPresionarTecla" />
+
+        @if (PuedeLimpiar)
+        {
+            <button type="button"
+                    class="selector-buscable-limpiar"
+                    aria-label="Limpiar selección"
+                    title="Limpiar selección"
+                    @onmousedown:preventDefault
+                    @onclick="LimpiarAsync">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        }
+
+        <i class="bi bi-chevron-down selector-buscable-chevron @(_abierto ? "abierto" : null)"
+           aria-hidden="true"></i>
+    </div>
+
+    @if (_abierto)
+    {
+        <div class="selector-buscable-menu">
+            @if (_totalCoincidencias == 0)
+            {
+                <div class="selector-buscable-vacio" role="status">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <span>@(_opciones.Count == 0 ? MensajeSinOpciones : MensajeSinResultados)</span>
+                    @if (_opciones.Count > 0 && !string.IsNullOrWhiteSpace(_consulta))
+                    {
+                        <span class="selector-buscable-vacio-consulta">«@_consulta»</span>
+                    }
+                </div>
+            }
+            else
+            {
+                <ul id="@IdLista"
+                    class="selector-buscable-lista"
+                    role="listbox"
+                    aria-label="@(AriaLabel ?? Placeholder)">
+                    @for (var i = 0; i < _visibles.Count; i++)
+                    {
+                        var indice = i;
+                        var opcion = _visibles[i];
+                        var seleccionada = EsSeleccionada(opcion);
+
+                        <li id="@IdOpcion(indice)"
+                            data-indice="@indice"
+                            role="option"
+                            aria-selected="@(seleccionada ? "true" : "false")"
+                            class="selector-buscable-opcion @(indice == _indiceActivo ? "activa" : null) @(seleccionada ? "seleccionada" : null)"
+                            @onmousedown:preventDefault
+                            @onclick="() => SeleccionarAsync(opcion)">
+                            <div class="selector-buscable-opcion-texto">
+                                @if (PlantillaItem is not null)
+                                {
+                                    @PlantillaItem(opcion.Item)
+                                }
+                                else
+                                {
+                                    <span class="selector-buscable-etiqueta" title="@opcion.Etiqueta">@opcion.Etiqueta</span>
+                                    @if (!string.IsNullOrWhiteSpace(opcion.Descripcion))
+                                    {
+                                        <span class="selector-buscable-descripcion" title="@opcion.Descripcion">@opcion.Descripcion</span>
+                                    }
+                                }
+                            </div>
+
+                            @if (seleccionada)
+                            {
+                                <i class="bi bi-check-lg selector-buscable-check" aria-hidden="true"></i>
+                            }
+                        </li>
+                    }
+                </ul>
+
+                @if (_totalCoincidencias > _visibles.Count)
+                {
+                    <div class="selector-buscable-pie">
+                        Mostrando @_visibles.Count de @_totalCoincidencias coincidencias. Escriba para afinar la búsqueda.
+                    </div>
+                }
+            }
+
+            <div class="visually-hidden" role="status" aria-live="polite">@TextoResultados</div>
+        </div>
+    }
+</div>
