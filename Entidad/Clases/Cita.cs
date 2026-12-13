@@ -55,6 +55,8 @@ namespace Mecano.Entidad.Clases
         public string? NotasAdmin { get; set; }
         
         public ICollection<NotificacionLog> Notificaciones { get; } = new List<NotificacionLog>();
+
+        public InspeccionVehicular? Inspeccion { get; set; }
         
         public bool OverlapsWith(TimeOnly otherStart, TimeOnly otherEnd) => HoraInicio < otherEnd && otherStart < HoraFin;
         

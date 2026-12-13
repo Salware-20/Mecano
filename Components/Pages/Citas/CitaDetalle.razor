@@ -513,6 +513,15 @@ else if (esAdmin && cita is not null)
                 </div>
             </div>
         </div>
+
+        @* ---------- Hoja de inspección vehicular ---------- *@
+        <div class="col-12">
+            <InspeccionVehicular CitaId="@Id"
+                                 MecanicoId="null"
+                                 VehiculoId="@cita.VehiculoId"
+                                 CitaEditable="@EsEditable(cita.Estado)"
+                                 OnGuardadoExitoso="Recargar" />
+        </div>
     </div>
 }
 else if (!esAdmin && citaMec is not null)
@@ -704,6 +713,15 @@ else if (!esAdmin && citaMec is not null)
                     }
                 </div>
             </div>
+        </div>
+
+        @* ---------- Hoja de inspección vehicular ---------- *@
+        <div class="col-12">
+            <InspeccionVehicular CitaId="@Id"
+                                 MecanicoId="@mecanicoId"
+                                 VehiculoId="@citaMec.VehiculoId"
+                                 CitaEditable="@EsEditable(citaMec.Estado)"
+                                 OnGuardadoExitoso="Recargar" />
         </div>
     </div>
 }

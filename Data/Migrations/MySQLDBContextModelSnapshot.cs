@@ -335,6 +335,144 @@ namespace Mecano.Data.Migrations
                     b.ToTable("Comentario");
                 });
 
+            modelBuilder.Entity("Mecano.Entidad.Clases.InspeccionInteriorItem", b =>
+                {
+                    b.Property<int>("InspeccionInteriorItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("InspeccionInteriorItemId"));
+
+                    b.Property<string>("Clave")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Etiqueta")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<int>("InspeccionVehicularId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.HasKey("InspeccionInteriorItemId");
+
+                    b.HasIndex("InspeccionVehicularId", "Clave")
+                        .IsUnique();
+
+                    b.ToTable("InspeccionInteriorItems");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.InspeccionMarca", b =>
+                {
+                    b.Property<int>("InspeccionMarcaId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("InspeccionMarcaId"));
+
+                    b.Property<string>("Categoria")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("CodigoMarca")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("InspeccionVehicularId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PosX")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("PosY")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("Tamano")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("Vista")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("InspeccionMarcaId");
+
+                    b.HasIndex("InspeccionVehicularId");
+
+                    b.ToTable("InspeccionMarcas");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.InspeccionVehicular", b =>
+                {
+                    b.Property<int>("InspeccionVehicularId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("InspeccionVehicularId"));
+
+                    b.Property<string>("AsesorNombre")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
+                    b.Property<int>("CitaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaActualizacion")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("Kilometraje")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelCombustiblePorcentaje")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ObservacionesGenerales")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("TipoCarroceria")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("InspeccionVehicularId");
+
+                    b.HasIndex("CitaId")
+                        .IsUnique();
+
+                    b.ToTable("InspeccionesVehiculares");
+                });
+
             modelBuilder.Entity("Mecano.Entidad.Clases.Mecanico", b =>
                 {
                     b.Property<int>("MecanicoId")
@@ -642,6 +780,39 @@ namespace Mecano.Data.Migrations
                     b.Navigation("Cliente");
                 });
 
+            modelBuilder.Entity("Mecano.Entidad.Clases.InspeccionInteriorItem", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.InspeccionVehicular", "InspeccionVehicular")
+                        .WithMany("ItemsInterior")
+                        .HasForeignKey("InspeccionVehicularId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("InspeccionVehicular");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.InspeccionMarca", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.InspeccionVehicular", "InspeccionVehicular")
+                        .WithMany("Marcas")
+                        .HasForeignKey("InspeccionVehicularId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("InspeccionVehicular");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.InspeccionVehicular", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Cita", "Cita")
+                        .WithOne("Inspeccion")
+                        .HasForeignKey("Mecano.Entidad.Clases.InspeccionVehicular", "CitaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cita");
+                });
+
             modelBuilder.Entity("Mecano.Entidad.Clases.Mecanico", b =>
                 {
                     b.HasOne("Mecano.Entidad.Clases.Categoria", "Especialidad")
@@ -695,6 +866,8 @@ namespace Mecano.Data.Migrations
                 {
                     b.Navigation("CitaMecanicos");
 
+                    b.Navigation("Inspeccion");
+
                     b.Navigation("Notificaciones");
 
                     b.Navigation("Repuestos");
@@ -707,6 +880,13 @@ namespace Mecano.Data.Migrations
                     b.Navigation("Comentarios");
 
                     b.Navigation("Vehiculos");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.InspeccionVehicular", b =>
+                {
+                    b.Navigation("ItemsInterior");
+
+                    b.Navigation("Marcas");
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Mecanico", b =>
