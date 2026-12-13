@@ -377,14 +377,14 @@ else
                                     @if (c.EditadoEn is not null)
                                     {
                                         <span class="badge text-bg-warning ms-1"
-                                              title="Editado el @c.EditadoEn.Value.ToString("dd/MM/yyyy hh:mm tt", CultureInfo.InvariantCulture)">
+                                              title="Editado el @Formatos.FechaHora(c.EditadoEn.Value)">
                                             Editado
                                         </span>
                                     }
                                     <div class="small text-secondary">
                                         <i class="bi bi-clock" aria-hidden="true"></i>
-                                        <time datetime="@c.FechaHora.ToString("yyyy-MM-ddTHH:mm")">
-                                            @c.FechaHora.ToString("dd/MM/yyyy hh:mm tt", CultureInfo.InvariantCulture)
+                                        <time datetime="@c.FechaHora.ToString("yyyy-MM-ddTHH:mm:ss")">
+                                            @Formatos.FechaHora(c.FechaHora)
                                         </time>
                                     </div>
                                 </div>
@@ -535,7 +535,7 @@ else
                             <figure class="bg-body-tertiary border rounded p-3 mb-3">
                                 <blockquote class="mb-1">@PrevioComentario(comentarioAEliminar.Texto)</blockquote>
                                 <figcaption class="small text-secondary">
-                                    @comentarioAEliminar.FechaHora.ToString("dd/MM/yyyy hh:mm tt", CultureInfo.InvariantCulture)
+                                    @Formatos.FechaHora(comentarioAEliminar.FechaHora)
                                 </figcaption>
                             </figure>
 

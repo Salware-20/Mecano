@@ -20,7 +20,7 @@ namespace Mecano.Entidad.Clases
         [MaxLength(1000)]
         public string Texto { get; set; } = string.Empty;
 
-        public DateTime FechaHora { get; set; } = DateTime.Now;
+        public DateTime FechaHora { get; set; }
 
         // Nombre del usuario logueado al escribir el comentario.
         [Required]

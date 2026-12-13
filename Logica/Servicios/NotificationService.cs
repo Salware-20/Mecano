@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Mecano.Data;
 using Mecano.Entidad.Clases;
+using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
 
 namespace Mecano.Logica.Servicios;
@@ -13,11 +14,16 @@ public class NotificationService : INotificationService
 {
     private readonly IDbContextFactory<MySQLDBContext> _factory;
     private readonly ILogger<NotificationService> _logger;
+    private readonly IReloj _reloj;
 
-    public NotificationService(IDbContextFactory<MySQLDBContext> factory, ILogger<NotificationService> logger)
+    public NotificationService(
+        IDbContextFactory<MySQLDBContext> factory,
+        ILogger<NotificationService> logger,
+        IReloj reloj)
     {
         _factory = factory;
         _logger = logger;
+        _reloj = reloj;
     }
 
     public async Task NotificarCitaAgendadaAsync(Cita cita)
@@ -45,7 +51,7 @@ public class NotificationService : INotificationService
             DestinatarioCorreo = destinatarioCorreo,
             Asunto = asunto,
             MensajeBody = mensaje,
-            FechaEnvio = DateTime.Now,
+            FechaEnvio = _reloj.Ahora,
             EnviadoExitosamente = true
         };
 

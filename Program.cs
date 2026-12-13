@@ -4,6 +4,7 @@ using Mecano.Components.Shared;
 using Mecano.Data;
 using Mecano.Endpoints;
 using Mecano.Entidad.Constantes;
+using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
 using Mecano.Logica.Servicios;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -13,6 +14,32 @@ using Microsoft.EntityFrameworkCore;
 using System.IO;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Reloj canónico del taller. La zona es configurable por instalación porque la
+// aplicación puede desplegarse en otros países; América/Costa_Rica es el valor
+// por defecto de esta instalación. Si el identificador no existe, el arranque
+// falla en vez de caer silenciosamente a la hora del host.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IReloj>(sp =>
+{
+    var configuration = sp.GetRequiredService<IConfiguration>();
+    var idZona = configuration["ZonaHoraria"];
+
+    if (string.IsNullOrWhiteSpace(idZona))
+        idZona = "America/Costa_Rica";
+
+    try
+    {
+        var zona = TimeZoneInfo.FindSystemTimeZoneById(idZona);
+        return new RelojTaller(sp.GetRequiredService<TimeProvider>(), zona);
+    }
+    catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+    {
+        throw new InvalidOperationException(
+            $"La zona horaria '{idZona}' configurada en 'ZonaHoraria' no existe en este servidor. " +
+            "Use un identificador IANA, por ejemplo 'America/Costa_Rica'.", ex);
+    }
+});
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -82,6 +109,8 @@ builder.Services.AddScoped<ThemeState>(); // Tema claro/oscuro compartido en el 
 builder.Services.AddScoped<ICalendarQueryService, CalendarQueryService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<ICategoriaService, CategoriaService>();
+builder.Services.AddScoped<IRepuestoService, RepuestoService>();
+builder.Services.AddScoped<ICitaRepuestoService, CitaRepuestoService>();
 builder.Services.AddScoped<IComentarioService, ComentarioService>();
 builder.Services.AddScoped<IAuthServices, AuthServices>();
 builder.Services.AddScoped<IAdministradorService, AdministradorService>();

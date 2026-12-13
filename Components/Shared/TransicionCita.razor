@@ -2,6 +2,7 @@
 @using Mecano.Entidad.Constantes
 @inject ICitaService CitaService
 @inject AuthenticationStateProvider AuthenticationState
+@inject IReloj Reloj
 
 @*
     Transiciones de estado de una cita según quién mira (la UI no elige reglas
@@ -229,7 +230,7 @@ else if (Estado == EstadoCita.EnProceso)
 
         if (FechaHoraCita is { } inicio)
         {
-            var ahora = DateTime.Now;
+            var ahora = Reloj.Ahora;
             avisarCancelacionTardia = ReglasCita.EsCancelacionTardia(inicio, ahora);
             textoAntelacion = TextoAntelacion(inicio, ahora);
         }

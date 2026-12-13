@@ -4,6 +4,7 @@ using Mecano.Entidad.Clases;
 using Mecano.Entidad.Constantes;
 using Mecano.Entidad.DTOs;
 using Mecano.Entidad.DTOs.Mecanico;
+using Mecano.Entidad.DTOs.Repuestos;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 
@@ -31,6 +32,12 @@ public partial class CitaDetalle : ComponentBase
 
     private bool cargando = true;
 
+    // --- Repuestos de la cita (solo administración) ---
+    private bool mostrarFormRepuesto;
+    private List<RepuestoDTO> repuestosDisponibles = new();
+    private AgregarCitaRepuestoDTO nuevoRepuesto = new();
+    private string? mensajeRepuesto;
+
     // --- Edición (Fase 2: vehículo, servicio y notas) ---
     private bool mostrarModalEditar;
     private bool guardando;
@@ -53,8 +60,10 @@ public partial class CitaDetalle : ComponentBase
         cargando = true;
         mostrarModalEditar = false;
         mostrarModalReprogramar = false;
+        mostrarFormRepuesto = false;
         mensajeError = null;
         mensajeExito = null;
+        mensajeRepuesto = null;
         try
         {
             // La bifurcación sale del claim de la sesión (por defecto, rama restringida:
@@ -108,6 +117,174 @@ public partial class CitaDetalle : ComponentBase
 
     private static bool EsEditable(EstadoCita estado) =>
         estado != EstadoCita.Cancelado && estado != EstadoCita.Finalizado;
+
+    // ~~~ Repuestos de la cita ~~~
+
+    private async Task AbrirAgregarRepuesto()
+    {
+        mensajeRepuesto = null;
+        mostrarFormRepuesto = true;
+        nuevoRepuesto = new AgregarCitaRepuestoDTO();
+        await CargarRepuestosDisponibles();
+    }
+
+    private void CerrarAgregarRepuesto()
+    {
+        if (guardando)
+            return;
+
+        mostrarFormRepuesto = false;
+        mensajeRepuesto = null;
+    }
+
+    private void ToggleCobroNuevo(ChangeEventArgs e) =>
+        nuevoRepuesto.CobrarAlCliente = e.Value is bool marcado && marcado;
+
+    private async Task CargarRepuestosDisponibles()
+    {
+        try
+        {
+            repuestosDisponibles = await RepuestoService.ObtenerDisponiblesAsync();
+        }
+        catch (Exception ex)
+        {
+            repuestosDisponibles = new();
+            mensajeRepuesto = $"No se pudo cargar el catálogo de repuestos: {ex.Message}";
+        }
+
+        if (repuestosDisponibles.Count == 0 && mensajeRepuesto is null)
+        {
+            mensajeRepuesto = "No hay repuestos activos con existencias para agregar.";
+        }
+    }
+
+    private async Task AgregarRepuesto()
+    {
+        if (cita is null || guardando)
+            return;
+
+        if (nuevoRepuesto.RepuestoId <= 0)
+        {
+            mensajeRepuesto = "Seleccione un repuesto.";
+            return;
+        }
+
+        if (nuevoRepuesto.Cantidad <= 0)
+        {
+            mensajeRepuesto = "La cantidad debe ser al menos 1.";
+            return;
+        }
+
+        guardando = true;
+        mensajeRepuesto = null;
+        try
+        {
+            await CitaRepuestoService.AgregarAsync(cita.Id, nuevoRepuesto);
+            cita = await CitaService.ObtenerDetallePorIdAsync(Id);
+            mostrarFormRepuesto = false;
+            mensajeExito = "Repuesto agregado; el stock se descontó del inventario.";
+            await CargarRepuestosDisponibles();
+        }
+        catch (Exception ex)
+        {
+            mensajeRepuesto = ex.Message;
+            cita = await CitaService.ObtenerDetallePorIdAsync(Id);
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task CambiarCantidad(CitaRepuestoDTO linea, ChangeEventArgs e)
+    {
+        if (cita is null || guardando)
+            return;
+
+        if (!int.TryParse(e.Value?.ToString(), out var cantidad) || cantidad <= 0)
+        {
+            mensajeRepuesto = "La cantidad debe ser un número entero mayor que cero.";
+            cita = await CitaService.ObtenerDetallePorIdAsync(Id);
+            return;
+        }
+
+        if (cantidad == linea.Cantidad)
+            return;
+
+        guardando = true;
+        mensajeRepuesto = null;
+        try
+        {
+            await CitaRepuestoService.ActualizarCantidadAsync(cita.Id, linea.Id, cantidad);
+            cita = await CitaService.ObtenerDetallePorIdAsync(Id);
+            mensajeExito = $"Cantidad de «{linea.Nombre}» actualizada a {cantidad}.";
+            await CargarRepuestosDisponibles();
+        }
+        catch (Exception ex)
+        {
+            mensajeRepuesto = ex.Message;
+            cita = await CitaService.ObtenerDetallePorIdAsync(Id);
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task CambiarCobro(CitaRepuestoDTO linea, ChangeEventArgs e)
+    {
+        if (cita is null || guardando)
+            return;
+
+        var cobrar = e.Value is bool marcado && marcado;
+        if (cobrar == linea.CobrarAlCliente)
+            return;
+
+        guardando = true;
+        mensajeRepuesto = null;
+        try
+        {
+            await CitaRepuestoService.ActualizarCobroAsync(cita.Id, linea.Id, cobrar);
+            cita = await CitaService.ObtenerDetallePorIdAsync(Id);
+            mensajeExito = cobrar
+                ? $"«{linea.Nombre}» se cobrará aparte del precio del servicio."
+                : $"«{linea.Nombre}» queda incluido en el precio acordado.";
+        }
+        catch (Exception ex)
+        {
+            mensajeRepuesto = ex.Message;
+            cita = await CitaService.ObtenerDetallePorIdAsync(Id);
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task QuitarRepuesto(CitaRepuestoDTO linea)
+    {
+        if (cita is null || guardando)
+            return;
+
+        guardando = true;
+        mensajeRepuesto = null;
+        try
+        {
+            await CitaRepuestoService.QuitarAsync(cita.Id, linea.Id);
+            cita = await CitaService.ObtenerDetallePorIdAsync(Id);
+            mensajeExito = $"«{linea.Nombre}» retirado; las existencias volvieron al inventario.";
+            await CargarRepuestosDisponibles();
+        }
+        catch (Exception ex)
+        {
+            mensajeRepuesto = ex.Message;
+            cita = await CitaService.ObtenerDetallePorIdAsync(Id);
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
 
     // ~~~ Edición (Fase 2) ~~~
     private async Task AbrirEditar()
@@ -205,7 +382,7 @@ public partial class CitaDetalle : ComponentBase
     }
 
     // ~~~ Reprogramación (Fase 3) ~~~
-    private string FechaMinima => DateTime.Today.ToString("yyyy-MM-dd");
+    private string FechaMinima => Reloj.Hoy.ToString("yyyy-MM-dd");
 
     // Opciones de hora (paso de 30 min) con su etiqueta y si el tramo está disponible.
     private IEnumerable<(string Valor, string Etiqueta, bool Habilitada)> OpcionesHora
@@ -317,7 +494,7 @@ public partial class CitaDetalle : ComponentBase
 
     private bool HoraHabilitada(TimeOnly h)
     {
-        if (modeloReprogramar.Fecha.Date == DateTime.Today && h.ToTimeSpan() <= DateTime.Now.TimeOfDay)
+        if (modeloReprogramar.Fecha.Date == Reloj.Hoy && h.ToTimeSpan() <= Reloj.Ahora.TimeOfDay)
             return false;
 
         var fin = ServicioService.CalcularHoraFin(h, cita?.ServicioDuracionMinutos ?? PasoMinutos);

@@ -150,4 +150,21 @@ public class FormatosTests
     {
         Assert.Equal(esperado, Formatos.Duracion(minutos));
     }
+
+    [Fact]
+    public void FechaHora_incluye_segundos_y_usa_doce_horas_en_espanol()
+    {
+        Assert.Equal("06/12/2026 02:40:30 p. m.", Formatos.FechaHora(new DateTime(2026, 12, 6, 14, 40, 30)));
+        Assert.Equal("06/12/2026 12:05:07 a. m.", Formatos.FechaHora(new DateTime(2026, 12, 6, 0, 5, 7)));
+    }
+
+    [Fact]
+    public void FechaHoraConZona_agrega_la_etiqueta_del_taller()
+    {
+        Assert.Equal(
+            "06/12/2026 02:40:30 p. m. (America/Costa_Rica (UTC-06:00))",
+            Formatos.FechaHoraConZona(
+                new DateTime(2026, 12, 6, 14, 40, 30),
+                "America/Costa_Rica (UTC-06:00)"));
+    }
 }

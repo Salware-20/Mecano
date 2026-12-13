@@ -24,7 +24,7 @@ namespace Mecano.Entidad.Clases
         [Required]
         public string MensajeBody { get; set; } = string.Empty;
 
-        public DateTime FechaEnvio { get; set; } = DateTime.Now;
+        public DateTime FechaEnvio { get; set; }
 
         /// <summary>True if the notification was delivered successfully.</summary>
         public bool EnviadoExitosamente { get; set; }

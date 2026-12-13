@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @attribute [Authorize(Policy = "AdminGlobal")]
 @using Mecano.Entidad.DTOs.Auditoria
+@using Mecano.Entidad.Utilidades
 
 <PageTitle>Auditoría - Mecano</PageTitle>
 
@@ -113,7 +114,7 @@
                         {
                             <tr>
                                 <td class="text-nowrap small">
-                                    <i class="bi bi-calendar3 me-1 text-muted"></i>@item.FechaHora.ToString("dd/MM/yyyy hh:mm tt")
+                                    <i class="bi bi-calendar3 me-1 text-muted"></i>@Formatos.FechaHora(item.FechaHora)
                                 </td>
                                 <td>
                                     <span class="badge bg-secondary font-monospace">@item.TipoAccion</span>

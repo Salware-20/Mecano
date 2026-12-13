@@ -12,6 +12,7 @@
 @inject ICitaService CitaService
 @inject INotificationService NotificationService
 @inject NavigationManager Nav
+@inject IReloj Reloj
 
 <PageTitle>Agendar Cita</PageTitle>
 
@@ -431,7 +432,7 @@
 
     // Tablero
     private bool cargando = true;
-    private readonly DateTime hoy = DateTime.Today;
+    private DateTime hoy => Reloj.Hoy;
     private DateTime semanaInicio;
     private List<MecanicoDTO> mecanicos = new();
     private List<Cita> citasSemana = new();
@@ -657,7 +658,7 @@
 
     private bool HoraHabilitada(TimeOnly h)
     {
-        if (selectedFecha.Date == hoy && h.ToTimeSpan() <= DateTime.Now.TimeOfDay)
+        if (selectedFecha.Date == hoy && h.ToTimeSpan() <= Reloj.Ahora.TimeOfDay)
         {
             return false;
         }
@@ -684,7 +685,7 @@
         var t = Apertura;
         if (dia.Date == hoy)
         {
-            var ahora = TimeOnly.FromDateTime(DateTime.Now);
+            var ahora = TimeOnly.FromDateTime(Reloj.Ahora);
             while (t < ahora && t < Cierre)
             {
                 t = t.AddMinutes(PasoMinutos);
