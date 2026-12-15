@@ -1,0 +1,315 @@
+/* Estilos aislados bajo .mecano-inspeccion para no afectar el resto de Mecano */
+
+.mecano-inspeccion {
+  --inspeccion-canvas-bg: #f8fafc;
+  --inspeccion-canvas-dot: #cbd5e1;
+  --inspeccion-svg-stroke: #334155;
+  --inspeccion-svg-stroke-muted: #64748b;
+  --inspeccion-svg-body: #ffffff;
+  --inspeccion-svg-glass: #e2e8f0;
+  --inspeccion-svg-tire: #1e293b;
+  --inspeccion-svg-rim: #cbd5e1;
+  --inspeccion-svg-grille: #f1f5f9;
+  --inspeccion-svg-plate: #f8fafc;
+  --inspeccion-svg-taillight: #fee2e2;
+  --inspeccion-svg-reflector: #fecaca;
+  --inspeccion-svg-seat: #cbd5e1;
+  --inspeccion-svg-grid: #cbd5e1;
+  --inspeccion-svg-title: #475569;
+}
+
+[data-bs-theme="dark"] .mecano-inspeccion,
+body.dark-mode .mecano-inspeccion {
+  --inspeccion-canvas-bg: #0f172a;
+  --inspeccion-canvas-dot: #334155;
+  --inspeccion-svg-stroke: #cbd5e1;
+  --inspeccion-svg-stroke-muted: #94a3b8;
+  --inspeccion-svg-body: #1e293b;
+  --inspeccion-svg-glass: #334155;
+  --inspeccion-svg-tire: #020617;
+  --inspeccion-svg-rim: #64748b;
+  --inspeccion-svg-grille: #0f172a;
+  --inspeccion-svg-plate: #1e293b;
+  --inspeccion-svg-taillight: #7f1d1d;
+  --inspeccion-svg-reflector: #991b1b;
+  --inspeccion-svg-seat: #475569;
+  --inspeccion-svg-grid: #334155;
+  --inspeccion-svg-title: #cbd5e1;
+}
+
+.mecano-inspeccion .mecano-surface {
+  background-color: var(--bg-surface, var(--bs-body-bg));
+  border: 1px solid var(--border-color, var(--bs-border-color));
+  border-radius: 0.75rem;
+}
+
+.mecano-inspeccion .mecano-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.mecano-inspeccion .mecano-cat-btn {
+  min-height: 40px;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background-color: var(--bg-surface, var(--bs-body-bg));
+  color: var(--text-primary, var(--bs-body-color));
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  touch-action: manipulation;
+}
+
+.mecano-inspeccion .mecano-cat-btn:hover:not(:disabled) {
+  border-color: var(--primary-accent, #0284c7);
+}
+
+.mecano-inspeccion .mecano-cat-btn.is-active {
+  box-shadow: 0 0 0 2px currentColor;
+  font-weight: 600;
+}
+
+.mecano-inspeccion .mecano-model-btn {
+  min-height: 34px;
+  border-radius: 0.45rem;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background-color: var(--bg-surface, var(--bs-body-bg));
+  color: var(--text-primary, var(--bs-body-color));
+  font-size: 0.78rem;
+  padding: 0.25rem 0.6rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  touch-action: manipulation;
+}
+
+.mecano-inspeccion .mecano-model-btn:hover:not(:disabled) {
+  border-color: var(--primary-accent, #0284c7);
+}
+
+.mecano-inspeccion .mecano-model-btn.is-active {
+  background-color: var(--primary-accent, #0284c7);
+  border-color: var(--primary-accent, #0284c7);
+  color: var(--text-inverse, #ffffff);
+  font-weight: 600;
+}
+
+.mecano-inspeccion .mecano-canvas-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 880 / 860;
+  background-color: var(--inspeccion-canvas-bg);
+  background-image: radial-gradient(var(--inspeccion-canvas-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 0.625rem;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+}
+
+.mecano-inspeccion .mecano-canvas-wrapper.is-readonly {
+  cursor: default;
+}
+
+.mecano-inspeccion .mecano-svg-host,
+.mecano-inspeccion .mecano-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.mecano-inspeccion .mecano-markers-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mecano-inspeccion .mecano-markers-layer > div {
+  pointer-events: auto;
+}
+
+.mecano-inspeccion .mecano-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1 / 1;
+  min-width: 18px;
+  min-height: 18px;
+  border-radius: 9999px;
+  border: 1.75px solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: box-shadow 0.12s ease;
+  z-index: 2;
+}
+
+.mecano-inspeccion .mecano-marker::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 9999px;
+}
+
+.mecano-inspeccion .mecano-marker.is-selected {
+  z-index: 4;
+  box-shadow: 0 0 0 2px var(--bg-surface, #ffffff), 0 0 0 4px var(--primary-accent, #0f172a);
+}
+
+.mecano-inspeccion .mecano-marker.is-holding-delete {
+  animation: mecano-hold-pulse 0.5s linear forwards;
+}
+
+@keyframes mecano-hold-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(185, 28, 28, 0.12);
+  }
+}
+
+.mecano-inspeccion .mecano-marker-draft {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1 / 1;
+  min-width: 18px;
+  min-height: 18px;
+  border-radius: 9999px;
+  border: 1.75px dashed;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+}
+
+.mecano-inspeccion .mecano-marker-num {
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  background-color: #0f172a;
+  border-radius: 9999px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.mecano-inspeccion .mecano-delete-popover {
+  position: absolute;
+  z-index: 15;
+  background-color: var(--bg-surface, var(--bs-body-bg));
+  color: var(--text-primary, var(--bs-body-color));
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 0.5rem;
+  padding: 0.375rem;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.28);
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+.mecano-inspeccion .mecano-hud-pill {
+  position: absolute;
+  top: 0.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  background-color: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.mecano-inspeccion .mecano-defect-item {
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 0.5rem;
+  background-color: var(--bg-surface, var(--bs-body-bg));
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  cursor: pointer;
+}
+
+.mecano-inspeccion .mecano-defect-item.is-selected {
+  border-color: var(--primary-accent, #0284c7);
+  box-shadow: 0 0 0 1px var(--primary-accent, #0284c7);
+}
+
+.mecano-inspeccion .mecano-fuel-btn {
+  min-height: 34px;
+  min-width: 42px;
+  font-size: 0.75rem;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 0.375rem;
+  background-color: var(--bg-surface, var(--bs-body-bg));
+  color: var(--text-primary, var(--bs-body-color));
+  touch-action: manipulation;
+}
+
+.mecano-inspeccion .mecano-fuel-btn.is-active {
+  background-color: var(--primary-accent, #0284c7);
+  border-color: var(--primary-accent, #0284c7);
+  color: var(--text-inverse, #ffffff);
+  font-weight: 600;
+}
+
+.mecano-inspeccion .mecano-json-pre {
+  background-color: #0f172a;
+  color: #e2e8f0;
+  border-radius: 0.5rem;
+  padding: 0.875rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+}
+
+.mecano-inspeccion .mecano-interior-item {
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 0.5rem;
+  background-color: var(--bg-surface, var(--bs-body-bg));
+}
+
+@media (max-width: 575.98px) {
+  .mecano-inspeccion .mecano-marker-num {
+    font-size: 0.58rem;
+    min-width: 14px;
+    height: 14px;
+  }
+}
+
+@media print {
+  .mecano-inspeccion {
+    --inspeccion-canvas-bg: #ffffff;
+    --inspeccion-canvas-dot: #cbd5e1;
+    --inspeccion-svg-stroke: #334155;
+    --inspeccion-svg-stroke-muted: #64748b;
+    --inspeccion-svg-body: #ffffff;
+    --inspeccion-svg-glass: #e2e8f0;
+    --inspeccion-svg-tire: #1e293b;
+    --inspeccion-svg-rim: #cbd5e1;
+    --inspeccion-svg-grille: #f1f5f9;
+    --inspeccion-svg-plate: #f8fafc;
+    --inspeccion-svg-taillight: #fee2e2;
+    --inspeccion-svg-reflector: #fecaca;
+    --inspeccion-svg-seat: #cbd5e1;
+    --inspeccion-svg-grid: #cbd5e1;
+    --inspeccion-svg-title: #475569;
+  }
+}

@@ -140,6 +140,14 @@ public partial class CitaDetalle : ComponentBase
     private void ToggleCobroNuevo(ChangeEventArgs e) =>
         nuevoRepuesto.CobrarAlCliente = e.Value is bool marcado && marcado;
 
+    private static string BuscarRepuesto(RepuestoDTO repuesto) =>
+        $"{repuesto.Nombre} {repuesto.Codigo} {repuesto.Descripcion}";
+
+    private static string DescribirRepuesto(RepuestoDTO repuesto) =>
+        string.IsNullOrWhiteSpace(repuesto.Codigo)
+            ? $"Stock {repuesto.Stock}"
+            : $"{repuesto.Codigo} · Stock {repuesto.Stock}";
+
     private async Task CargarRepuestosDisponibles()
     {
         try

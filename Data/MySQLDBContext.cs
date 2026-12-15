@@ -31,6 +31,9 @@ namespace Mecano.Data
         public DbSet<Servicio> Servicio { get; set; }
         public DbSet<Vehiculo> Vehiculo { get; set; }
         public DbSet<AuditoriaLog> AuditoriaLogs { get; set; }
+        public DbSet<InspeccionVehicular> InspeccionesVehiculares { get; set; }
+        public DbSet<InspeccionMarca> InspeccionMarcas { get; set; }
+        public DbSet<InspeccionInteriorItem> InspeccionInteriorItems { get; set; }
 
         private DateTime Ahora => _reloj?.Ahora ?? TimeProvider.System.GetLocalNow().DateTime;
 
@@ -63,6 +66,10 @@ namespace Mecano.Data
                 {
                     repuestoModificado.FechaActualizacion = ahora;
                 }
+                else if (entry.State == EntityState.Modified && entry.Entity is InspeccionVehicular inspeccionModificada)
+                {
+                    inspeccionModificada.FechaActualizacion = ahora;
+                }
 
                 if (entry.State != EntityState.Added)
                     continue;
@@ -90,6 +97,15 @@ namespace Mecano.Data
                         break;
                     case CitaRepuesto citaRepuesto when citaRepuesto.FechaAgregado == default:
                         citaRepuesto.FechaAgregado = ahora;
+                        break;
+                    case InspeccionVehicular inspeccion:
+                        if (inspeccion.FechaCreacion == default)
+                            inspeccion.FechaCreacion = ahora;
+                        if (inspeccion.FechaActualizacion == default)
+                            inspeccion.FechaActualizacion = ahora;
+                        break;
+                    case InspeccionMarca marca when marca.CreadoEn == default:
+                        marca.CreadoEn = ahora;
                         break;
                 }
             }
@@ -245,6 +261,45 @@ namespace Mecano.Data
             // Unique index on Vehiculo.Placa
             modelBuilder.Entity<Vehiculo>()
                 .HasIndex(v => v.Placa)
+                .IsUnique();
+
+            // Cita - InspeccionVehicular (1:0..1): cada cita tiene a lo sumo una hoja de inspección.
+            modelBuilder.Entity<InspeccionVehicular>()
+                .HasOne(i => i.Cita)
+                .WithOne(c => c.Inspeccion)
+                .HasForeignKey<InspeccionVehicular>(i => i.CitaId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<InspeccionVehicular>()
+                .HasIndex(i => i.CitaId)
+                .IsUnique();
+
+            modelBuilder.Entity<InspeccionVehicular>()
+                .HasMany(i => i.Marcas)
+                .WithOne(m => m.InspeccionVehicular)
+                .HasForeignKey(m => m.InspeccionVehicularId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<InspeccionVehicular>()
+                .HasMany(i => i.ItemsInterior)
+                .WithOne(it => it.InspeccionVehicular)
+                .HasForeignKey(it => it.InspeccionVehicularId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<InspeccionMarca>()
+                .Property(m => m.PosX)
+                .HasPrecision(5, 2);
+
+            modelBuilder.Entity<InspeccionMarca>()
+                .Property(m => m.PosY)
+                .HasPrecision(5, 2);
+
+            modelBuilder.Entity<InspeccionMarca>()
+                .Property(m => m.Tamano)
+                .HasPrecision(5, 2);
+
+            modelBuilder.Entity<InspeccionInteriorItem>()
+                .HasIndex(it => new { it.InspeccionVehicularId, it.Clave })
                 .IsUnique();
         }
     }

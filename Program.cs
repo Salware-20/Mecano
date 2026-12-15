@@ -103,6 +103,7 @@ builder.Services.AddScoped<IVehiculoService, VehiculoService>();
 builder.Services.AddScoped<IServicioService, ServicioService>();
 builder.Services.AddScoped<IMecanicoService, MecanicoService>();
 builder.Services.AddScoped<ICitaService, CitaService>();
+builder.Services.AddScoped<IInspeccionService, InspeccionService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddApexCharts(); // Servicio opcional de ApexCharts (localización/globales).
 builder.Services.AddScoped<ThemeState>(); // Tema claro/oscuro compartido en el circuito.

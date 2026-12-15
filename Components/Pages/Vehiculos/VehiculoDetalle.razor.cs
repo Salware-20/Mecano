@@ -3,6 +3,7 @@ using Mecano.Entidad.Clases;
 using Mecano.Entidad.Constantes;
 using Mecano.Entidad.DTOs;
 using Mecano.Entidad.DTOs.Cliente;
+using Mecano.Entidad.DTOs.Inspeccion;
 using Mecano.Entidad.Utilidades;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -16,6 +17,7 @@ public partial class VehiculoDetalle : ComponentBase, IDisposable
 
     private VehiculoDetalleDTO? vehiculo;
     private List<CitaDTO> citas = new();
+    private List<InspeccionResumenVehiculoDTO> inspecciones = new();
     private bool cargando = true;
 
     // ~~~ Edición (solo Administrador) ~~~
@@ -59,10 +61,12 @@ public partial class VehiculoDetalle : ComponentBase, IDisposable
             if (vehiculo is null)
             {
                 citas = new();
+                inspecciones = new();
                 return;
             }
 
             citas = await CitaService.ObtenerPorVehiculoAsync(Id);
+            inspecciones = await InspeccionService.ObtenerResumenPorVehiculoAsync(Id);
         }
         finally
         {
