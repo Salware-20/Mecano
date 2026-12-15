@@ -105,6 +105,23 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 - Transiciones de estado con reglas por rol.
 - Advertencia de **cancelación tardía** cuando faltan menos de 24 horas.
 - Vista recortada para el mecánico: solo sus citas, sin precio, sin datos personales del cliente y sin notas administrativas.
+- La ficha de cita incluye la **hoja de inspección vehicular** asociada a la cita; es editable solo si la cita no está finalizada ni cancelada.
+
+### Selector buscable reutilizable
+
+- Componente genérico `SelectorBuscable<TItem, TValue>` en `Components/Shared/` (`.razor`, `.razor.cs`, `.razor.css`).
+- Permite buscar entre una lista de elementos por texto y seleccionar uno con el ratón o el teclado (flechas, Enter).
+- La búsqueda de texto vive en `Entidad/Utilidades/TextoBusqueda.cs`; la interacción con el navegador está en `wwwroot/js/selectorBuscable.js`.
+- Uso actual: en la ficha de cita, para elegir el repuesto al agregar una línea de repuesto.
+
+### Inspección vehicular integral
+
+- Entidades: `InspeccionVehicular`, `InspeccionMarca` e `InspeccionInteriorItem` (`Entidad/Clases/`).
+- DTOs en `Entidad/DTOs/Inspeccion/`; servicio `IInspeccionService` / `InspeccionService` (`Logica/Interfaces/`, `Logica/Servicios/`).
+- Componente de UI `InspeccionVehicular` (`Components/Shared/`), usado en la ficha de cita y en el listado de inspecciones de un vehículo.
+- Contenido típico: placa, modelo, tipo de carrocería, kilometraje, nivel de combustible, orden de servicio, asesor, marcas de avería (categoría, estado) e ítems de interior (clave, descripción, estado).
+- Relación: cada cita tiene a lo sumo una hoja de inspección.
+- Edición restringida: solo si la cita no está finalizada ni cancelada.
 
 ### Clientes, vehículos, catálogo e inventario
 
@@ -120,6 +137,7 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 - La administración ve costo, precio y utilidad; el mecánico solo ve el nombre, código y cantidad de los repuestos que debe instalar.
 - CRUD de mecánicos con especialidad, correo corporativo, contraseña y motivo de desactivación.
 - Gestión de staff por parte del Administrador Global.
+- Las fichas de vehículo muestran el **listado de inspecciones vehiculares** registradas.
 
 ### Comunicación, auditoría y experiencia
 
@@ -1068,6 +1086,103 @@ Margen bruto       = Utilidad bruta ÷ Total facturado × 100
 - El CSV incluye **todas** las citas del período (todos los estados) con precio acordado, detalle de repuestos, repuestos cobrados, costo, total facturado y utilidad, para poder conciliar el detalle contra los totales.
 - El reporte es visible para el rol **Administrador** en el dashboard (`/`). El mecánico sigue sin ver precios ni costos; en la ficha de su cita solo ve los repuestos a instalar.
 
+#### Semántica de facturado, proyectado y no realizado
+
+- **Facturado**: citas `Finalizado` del período. Suma de `TotalFacturado`.
+- **Proyectado**: citas `Pendiente`, `Confirmado` y `EnProceso`. Misma suma sobre esas citas.
+- **No realizado**: citas `Cancelado`. Misma suma sobre esas citas.
+- “Facturado” significa **trabajo terminado**, no pago recibido. El sistema no registra pagos, facturas, IVA, descuentos, abonos ni moneda extranjera.
+
+#### Descomposición del total facturado
+
+```text
+Facturado = IngresosServiciosFacturados + RepuestosCobrados
+```
+
+- `IngresosServiciosFacturados` = Σ `PrecioAcordado` de las citas finalizadas.
+- `RepuestosCobrados` = Σ `Cantidad × PrecioUnitario` de las líneas con `CobrarAlCliente = true`.
+- `RepuestosCobrados` es **parte** del total facturado, no un monto adicional.
+
+#### Fórmulas por cita y por período
+
+```text
+Por cita:
+  Repuestos cobrados = Σ (Cantidad × PrecioUnitario) de líneas con CobrarAlCliente = true
+  Costo de repuestos = Σ (Cantidad × CostoUnitario) de todas las líneas
+  Total facturado    = PrecioAcordado + Repuestos cobrados
+  Utilidad bruta     = Total facturado − Costo de repuestos
+
+Por período (sobre las citas del período):
+  Facturado      = Σ TotalFacturado de las citas Finalizado
+  Proyectado     = Σ TotalFacturado de las citas Pendiente/Confirmado/EnProceso
+  No realizado   = Σ TotalFacturado de las citas Cancelado
+  Utilidad bruta = Facturado − Costo de repuestos (solo sobre finalizadas)
+  Margen bruto   = Utilidad bruta ÷ Facturado × 100
+  Ticket promedio = Facturado ÷ número de citas finalizadas
+```
+
+Ejemplo con una cita de servicio ₡20.000, dos filtros cobrados de ₡9.000 cada uno y dos pastillas incluidas de costo ₡18.000:
+
+- Servicio: ₡20.000
+- Repuestos cobrados: ₡18.000
+- Total facturado: ₡38.000
+- Costo de repuestos: ₡27.000
+- Utilidad bruta: ₡11.000
+
+La fila de pastillas (incluidas) no suma al total facturado, pero su costo sí resta.
+
+#### Ticket promedio y margen bruto
+
+- `Ticket promedio` = Facturado ÷ número de citas finalizadas; `0` si no hay finalizadas.
+- `Margen bruto` = Utilidad bruta ÷ Facturado × 100; `0` si no hay facturado.
+- Ambos se calculan sobre las citas finalizadas.
+
+#### Utilidad por repuesto
+
+| Métrica | Cálculo |
+|---|---|
+| **Cantidad** | Σ cantidades usadas en las citas finalizadas |
+| **Cobrado** | Σ(Cantidad × PrecioUnitario) solo de líneas con `CobrarAlCliente = true` |
+| **Costo** | Σ(Cantidad × CostoUnitario) de todas las líneas |
+| **Utilidad** | Cobrado − Costo |
+
+- Las líneas incluidas tienen `Cobrado = 0`, por lo que su utilidad es negativa (el costo sí se descuenta).
+- La suma de las utilidades por repuesto **no es** la utilidad bruta global: la global suma también el ingreso del servicio.
+
+Ejemplo con los dos filtros y las pastillas incluidas:
+
+| Repuesto | Cobrado | Costo | Utilidad |
+|---|---:|---:|---:|
+| Filtro de aceite | ₡18.000 | ₡9.000 | ₡9.000 |
+| Pastillas de freno | ₡0 | ₡18.000 | −₡18.000 |
+
+#### Gráficos financieros
+
+- **Ingresos por servicio**: agrupa las citas finalizadas por `ServicioId`; `Ingresos` = Σ `TotalFacturado`; se ordena de mayor a menor e incluye los 8 servicios con mayores ingresos.
+- **Ingresos por día**: agrupa las citas finalizadas por `Cita.Fecha`; cada día del período aparece, con `0` si no tuvo ingresos (serie continua).
+- El período se toma por `Cita.Fecha` (fecha del servicio), no por fecha de finalización.
+
+#### CSV del reporte financiero
+
+- Columnas: `CitaId;Fecha;HoraInicio;HoraFin;Cliente;Vehiculo;Placa;Servicio;Mecanicos;Estado;PrecioAcordado;Repuestos;RepuestosCobrados;CostoRepuestos;TotalFacturado;UtilidadBruta`
+- Separador `;` y UTF-8 con BOM (para Excel en configuración regional española).
+- Fechas `dd/MM/yyyy`, horas en 24 h, montos con dos decimales.
+- El campo `Repuestos` describe cada línea, por ejemplo `Filtro de aceite x2 (cobrado); Pastillas de freno x1 (incluido)`.
+- Se neutraliza la inyección de fórmulas (si un texto empieza por `=`, `+`, `-` o `@`, se antepone `'`) y se escapan `;`, comillas y saltos de línea.
+- El CSV incluye **todas** las citas del período (todos los estados). Para conciliar contra “Facturado” hay que filtrar `Estado = Finalizado`.
+
+#### Informe imprimible
+
+- Se genera con `window.print()` desde el dashboard; el navegador permite “Guardar como PDF”.
+- El informe tiene un encabezado propio (“Informe de Ocupación, Métricas y Finanzas del Taller”) con fecha, período financiero y hora de generación, y muestra la ocupación y las finanzas del período seleccionado.
+
+#### Casos límite
+
+- Repuestos incluidos (`CobrarAlCliente = false`): no suman al total facturado, pero su costo sí reduce la utilidad.
+- Repuesto con precio de venta `0` (obsequio): no suma ingreso, pero su costo reduce la utilidad.
+- El período se toma por `Cita.Fecha`; finalizar una cita de un período pasado cambia retroactivamente el total de ese período.
+- Las citas previas a la migración tienen `PrecioAcordado` aproximado (precio actual del servicio al migrar).
+
 ### 9. Bajas lógicas
 
 - Clientes, vehículos, mecánicos, administradores, servicios y repuestos usan `Activo` como baja lógica.
@@ -1337,6 +1452,12 @@ Se incorpora el inventario: entidades `Repuesto` y `CitaRepuesto`, catálogo `/r
 La ficha de cita permite agregar, cambiar cantidad y quitar repuestos; el mecánico solo ve nombre, código y cantidad. El dashboard, el informe imprimible y el CSV suman repuestos cobrados, costo, total facturado, utilidad bruta, margen y utilidad por repuesto. Se aclara que se trata de utilidad bruta: no descuenta mano de obra ni gastos generales.
 
 También se centraliza el tiempo en `IReloj`/`RelojTaller`, con zona configurable (`ZonaHoraria`, por defecto `America/Costa_Rica`) y fallo explícito si el identificador no existe. Las marcas de tiempo de reportes pasan a 12 horas con segundos; los horarios de agenda siguen sin segundos. La suite queda en **99 unitarias y 14 de integración** (113 en total), con pruebas de reloj, formato y cálculos de rentabilidad.
+
+#### 2026-12-15 — Selector buscable e inspección vehicular
+
+Se agrega un componente genérico `SelectorBuscable<TItem, TValue>` para buscar y seleccionar entre listas por texto (usado, de forma actual, para elegir repuestos en la ficha de cita) y se incorpora la hoja de inspección vehicular integral: entidades `InspeccionVehicular`, `InspeccionMarca` e `InspeccionInteriorItem`, DTOs, servicio y su uso en la ficha de cita y en el listado de inspecciones de un vehículo.
+
+También se amplía la documentación del apartado financiero: semántica de facturado/proyectado/no realizado, descomposición del total facturado, fórmulas por cita y período con ejemplos, ticket promedio y margen, utilidad por repuesto, gráficos financieros, formato del CSV y casos límite.
 
 ### Decisiones e incidencias relevantes
 
