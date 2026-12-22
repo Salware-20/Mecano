@@ -13,10 +13,10 @@ namespace Mecano.Logica.Servicios;
 
 public class CalendarQueryService : ICalendarQueryService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<CalendarQueryService> _logger;
 
-    public CalendarQueryService(IDbContextFactory<MySQLDBContext> factory, ILogger<CalendarQueryService> logger)
+    public CalendarQueryService(IDbContextFactory<MecanoDBContext> factory, ILogger<CalendarQueryService> logger)
     {
         _factory = factory;
         _logger = logger;

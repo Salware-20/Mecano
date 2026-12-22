@@ -5,7 +5,7 @@
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![Blazor](https://img.shields.io/badge/Blazor-Server-512BD4?logo=blazor&logoColor=white)](https://learn.microsoft.com/aspnet/core/blazor/)
 [![EF Core](https://img.shields.io/badge/EF%20Core-9.0.20-512BD4)](https://learn.microsoft.com/ef/core/)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0.41-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Estado](https://img.shields.io/badge/estado-MVP%20funcional-2ea44f)](#que-es-mecano)
 
 **Mecano** permite operar un taller mecánico desde el navegador: registrar clientes y vehículos, administrar el catálogo de servicios y repuestos, controlar existencias, agendar citas con uno o varios mecánicos, seguir el estado de cada trabajo, consultar los indicadores del día y revisar la auditoría de las acciones sensibles.
@@ -47,7 +47,7 @@ El proyecto nace como trabajo académico de **Análisis de Sistemas II** y hoy e
 <a id="que-es-mecano"></a>
 ## ¿Qué es Mecano?
 
-Mecano es una aplicación **full-stack en un solo proyecto** construida con **ASP.NET Core 10**, **Blazor Server** y **MySQL 8**. No hay una API REST separada para el dominio: las páginas Blazor consumen directamente los servicios de aplicación, que a su vez usan Entity Framework Core para leer y escribir la base de datos. Solo existen dos endpoints HTTP para el ciclo de sesión (`login` y `logout` con cookie).
+Mecano es una aplicación **full-stack en un solo proyecto** construida con **ASP.NET Core 10**, **Blazor Server** y **PostgreSQL 17**. No hay una API REST separada para el dominio: las páginas Blazor consumen directamente los servicios de aplicación, que a su vez usan Entity Framework Core para leer y escribir la base de datos. Solo existen dos endpoints HTTP para el ciclo de sesión (`login` y `logout` con cookie).
 
 El flujo principal es:
 
@@ -159,8 +159,8 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 | Runtime | .NET SDK | `net10.0` |
 | Web | ASP.NET Core + Blazor Server (Interactive Server) | Render interactivo por circuito |
 | ORM | Entity Framework Core | `9.0.20` |
-| Proveedor MySQL | Pomelo.EntityFrameworkCore.MySql | `9.0.0` |
-| Base de datos | MySQL | `8.0.41` |
+| Proveedor PostgreSQL | Npgsql.EntityFrameworkCore.PostgreSQL | `9.0.4` |
+| Base de datos | PostgreSQL | `17` |
 | Gráficos | Blazor-ApexCharts | `7.0.0` |
 | Autenticación | Cookies de ASP.NET Core | 8 h, deslizante |
 | Hash de contraseñas | PBKDF2-SHA256 | 310 000 iteraciones |
@@ -168,7 +168,7 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 | Iconos | Bootstrap Icons | `1.13.1` vía CDN |
 | Herramienta EF | `dotnet-ef` | `10.0.12` (tool local) |
 | Despliegue | Self-contained `win-x64` | Configurado para SmarterASP |
-| Pruebas | xUnit + Testcontainers.MySql | 99 unitarias y 14 de integración; MySQL 8 efímero |
+| Pruebas | xUnit + Testcontainers.PostgreSql | 135 unitarias y 14 de integración; PostgreSQL 17 efímero |
 
 ### Dependencias NuGet
 
@@ -176,24 +176,24 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 <PackageReference Include="Blazor-ApexCharts" Version="7.0.0" />
 <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.20" />
 <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="9.0.20" />
-<PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
+<PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
 ```
 
 El proyecto de pruebas agrega:
 
 ```xml
 <PackageReference Include="xunit" Version="2.9.3" />
-<PackageReference Include="Testcontainers.MySql" Version="4.17.0" />
+<PackageReference Include="Testcontainers.PostgreSql" Version="4.17.0" />
 <PackageReference Include="Xunit.SkippableFact" Version="1.5.85" />
 <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
 ```
 
-> **Aviso NuGet:** Pomelo 9.0.0 arrastra `MySqlConnector` 2.4.0, que reporta `NU1902` por [GHSA-473q-m89c-ghf8](https://github.com/advisories/GHSA-473q-m89c-ghf8). La versión corregida es 2.6.1 y el rango de Pomelo la admite, pero no se fuerza aquí para no cambiar el runtime de producción sin una prueba de regresión dedicada.
+> **Aviso NuGet:** eliminado. El proyecto ya no usa proveedores de MySQL.
 
 ### Decisiones de stack
 
 - **Blazor Server** en lugar de una SPA + API: menos piezas, un solo despliegue y acceso directo a los servicios del servidor.
-- **MySQL** como base relacional, con Pomelo como proveedor de EF Core.
+- **PostgreSQL** como base relacional, con Npgsql como proveedor de EF Core.
 - **Cookie auth** en lugar de ASP.NET Core Identity: el alcance son dos roles internos y no hay registro público.
 - **ApexCharts** para los gráficos del panel, servido desde el propio proyecto (RCL), sin CDN ni claves.
 - **Sin servicios de correo**: los avisos se generan como enlaces `mailto:` o `wa.me`; no hay SMTP.
@@ -217,7 +217,7 @@ El repositorio contiene un único proyecto (`Mecano.csproj`) con carpetas que se
 | `Entidad/DTOs/` | Modelos de lectura y escritura por caso de uso. |
 | `Entidad/Utilidades/` | Reglas compartidas: horario, cancelación tardía, formatos, patrones. |
 | `Entidad/Constantes/` | Roles, tipos de identificación, filtros y autores de comentario. |
-| `Data/` | `MySQLDBContext`, `DbSeeder` y migraciones. |
+| `Data/` | `MecanoDBContext`, `DbSeeder` y migraciones. |
 | `wwwroot/` | CSS global, JavaScript de tema/auth/WhatsApp e imágenes. |
 
 No hay capas físicas separadas (proyectos .NET) para mantener el alcance simple (**YAGNI/KISS**). La separación es por carpetas y depende de convenciones, no de barreras de compilación.
@@ -235,11 +235,11 @@ flowchart TB
         PAGES["Páginas Blazor<br/>Interactive Server"]
         SVC["Servicios de aplicación<br/>Logica/Servicios"]
         DOM["Dominio<br/>Entidad: clases, DTOs, reglas"]
-        DATA["Infraestructura de datos<br/>MySQLDBContext + migraciones"]
+        DATA["Infraestructura de datos<br/>MecanoDBContext + migraciones"]
         AUD["Auditoría<br/>IAuditoriaService"]
     end
 
-    DB[("MySQL 8")]
+    DB[("PostgreSQL 17")]
 
     UI <-->|"SignalR / HTTP"| PAGES
     UI -->|"fetch con cookie"| EP
@@ -260,7 +260,7 @@ sequenceDiagram
     participant L as Login.razor
     participant A as POST /api/auth/login
     participant S as AuthServices
-    participant DB as MySQL
+    participant DB as PostgreSQL
 
     U->>L: correo + contraseña
     L->>A: fetch JSON
@@ -279,7 +279,7 @@ sequenceDiagram
 
 ### Decisiones de arquitectura
 
-- **`IDbContextFactory<MySQLDBContext>` en lugar de un `DbContext` scoped**: los circuitos de Blazor Server son de larga vida; crear un contexto por operación evita contextos compartidos entre usuarios y fugas de memoria.
+- **`IDbContextFactory<MecanoDBContext>` en lugar de un `DbContext` scoped**: los circuitos de Blazor Server son de larga vida; crear un contexto por operación evita contextos compartidos entre usuarios y fugas de memoria.
 - **DTOs en la UI**: las páginas no exponen entidades directamente. Hay proyecciones específicas para administración y para el mecánico (por ejemplo, `CitaListaMecanicoDTO` no incluye cédula, teléfono, correo ni notas administrativas).
 - **Validación en dos capas**: DataAnnotations en los DTOs para la UI y guardas en los servicios como última barrera ante llamadas directas o datos manipulados.
 - **Reglas compartidas en `Entidad/Utilidades`**: `HorarioAtencion`, `ReglasCita`, `Formatos`, `CorreoCorporativo`, `Patrones` y `Reloj` evitan duplicar umbrales, formatos y decisiones de tiempo entre UI y servicios.
@@ -306,10 +306,10 @@ Mecano/
 │  ├─ Excepciones/               # InactiveMechanic, InactiveService, AppointmentOverlap
 │  └─ Utilidades/                # Formatos, HorarioAtencion, ReglasCita, CorreoCorporativo, Patrones, Reloj
 ├─ Data/
-│  ├─ MySQLDBContext.cs          # DbSets, relaciones, índices y borrados
-│  ├─ MySQLDBContextFactory.cs   # Fábrica design-time para dotnet ef
+│  ├─ MecanoDBContext.cs          # DbSets, relaciones, índices y borrados
+│  ├─ MecanoDBContextFactory.cs   # Fábrica design-time para dotnet ef
 │  ├─ DbSeeder.cs                # Migraciones + datos demo + Admin Global
-│  └─ Migrations/                # Baseline + 4 migraciones incrementales
+│  └─ Migrations/                # Baseline único (InitialCreate) + migraciones incrementales
 ├─ Logica/
 │  ├─ Interfaces/                # 15 contratos de servicio
 │  ├─ Servicios/                 # 16 servicios + CustomAuthenticationStateProvider
@@ -327,7 +327,7 @@ Mecano/
 ├─ tests/
 │  └─ Mecano.Tests/              # xUnit: unitarias + integración con Testcontainers
 │     ├─ Unit/                   # Reglas, horario, formatos, correo, hasher, reloj y rentabilidad
-│     └─ Integration/            # MySQL 8 efímero y pruebas de CitaService
+│     └─ Integration/            # PostgreSQL 17 efímero y pruebas de CitaService
 ├─ .github/
 │  └─ workflows/ci.yml           # Unitarias en Windows; integración con Docker en Linux
 └─ docs/
@@ -344,8 +344,8 @@ Las páginas viven en `Components/Pages` y subcarpetas por módulo. La tabla com
 ## Requisitos
 
 - **.NET SDK 10** (el proyecto apunta a `net10.0`).
-- **MySQL 8.0.41** o una versión 8.x compatible. La conexión se configura con Pomelo.
-- **Docker Desktop** (opcional) para las pruebas de integración con MySQL efímero. Sin Docker, esas pruebas se omiten.
+- **PostgreSQL 17** o una versión 15+ compatible. La conexión se configura con Npgsql.
+- **Docker Desktop** (opcional) para las pruebas de integración con PostgreSQL 17 efímero. Sin Docker, esas pruebas se omiten.
 - **Git** para clonar el repositorio.
 - **`dotnet-ef` 10.0.12** como herramienta local (ya declarada en `dotnet-tools.json`).
 - **Windows x64** si se va a publicar con el `RuntimeIdentifier` actual (`win-x64`). Para desarrollo en Linux/macOS se puede quitar el RID o publicar con el RID correspondiente.
@@ -356,9 +356,7 @@ Las páginas viven en `Components/Pages` y subcarpetas por módulo. La tabla com
 El proyecto aplica las migraciones al arrancar. Basta con que la base exista y el usuario tenga permisos para crear/alterar tablas:
 
 ```sql
-CREATE DATABASE mecano
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE mecano;
 ```
 
 También se puede dejar que EF Core cree la base si el usuario tiene permisos, pero en un entorno compartido conviene crearla explícitamente.
@@ -383,17 +381,17 @@ No se debe versionar una contraseña real. Para desarrollo local, la opción rec
 
 ```bash
 dotnet user-secrets init
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "server=localhost;port=3306;database=mecano;user=root;password=TU_PASSWORD;SslMode=Preferred;"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=mecano;Username=mecano;Password=TU_PASSWORD;"
 ```
 
 En producción, usar variables de entorno:
 
 ```bash
 # Windows PowerShell
-$env:ConnectionStrings__DefaultConnection="server=TU_HOST;port=3306;database=TU_BD;user=TU_USUARIO;password=TU_PASSWORD;SslMode=Preferred;"
+$env:ConnectionStrings__DefaultConnection="Host=TU_HOST;Port=5432;Database=TU_BD;Username=TU_USUARIO;Password=TU_PASSWORD;"
 
 # Linux / contenedor
-export ConnectionStrings__DefaultConnection="server=TU_HOST;port=3306;database=TU_BD;user=TU_USUARIO;password=TU_PASSWORD;SslMode=Preferred;"
+export ConnectionStrings__DefaultConnection="Host=TU_HOST;Port=5432;Database=TU_BD;Username=TU_USUARIO;Password=TU_PASSWORD;"
 ```
 
 `appsettings.json` debe quedar con un placeholder, no con credenciales reales:
@@ -401,7 +399,7 @@ export ConnectionStrings__DefaultConnection="server=TU_HOST;port=3306;database=T
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "server=localhost;port=3306;database=mecano;user=root;password=CAMBIAR;SslMode=Preferred;"
+    "DefaultConnection": "Host=localhost;Port=5432;Database=mecano;Username=mecano;Password=CAMBIAR"
   },
   "Logging": {
     "LogLevel": {
@@ -478,14 +476,9 @@ dotnet ef migrations add NombreDelCambio --output-dir Data/Migrations
 dotnet ef database update
 ```
 
-La fábrica design-time (`Data/MySQLDBContextFactory.cs`) usa `MECANO_DESIGN_CONNECTION` o una cadena ficticia, de modo que `dotnet ef` no necesita leer `appsettings.json` ni una base real para generar la migración.
+La fábrica design-time (`Data/MecanoDBContextFactory.cs`) usa `MECANO_DESIGN_CONNECTION` o una cadena ficticia, de modo que `dotnet ef` no necesita leer `appsettings.json` ni una base real para generar la migración.
 
-El historial actual es un **baseline** (`20261025052645_InitialCreate`) más cuatro migraciones incrementales:
-
-- `20261103175908_AgregarRolUsuarioAuditoria`
-- `20261108042248_AgregarEdicionComentario`
-- `20261205011821_AgregarPrecioAcordadoCita`
-- `20261206162654_AgregarRepuestosStock`
+El historial actual es un único **baseline** que crea el esquema completo desde cero (`20261222020244_InitialCreate`); después solo se agregan migraciones incrementales.
 
 ---
 
@@ -871,7 +864,7 @@ erDiagram
 
 - **Único** en `Cliente(CedulaIdentidad, TipoIdentificacion)`: la identidad es única dentro de su tipo de documento.
 - **Único** en `Vehiculo(Placa)`.
-- **Único** en `Repuesto(Codigo)`: el código es opcional; MySQL permite varios `NULL`.
+- **Único** en `Repuesto(Codigo)`: el código es opcional; PostgreSQL permite varios `NULL`.
 - **Único** en `CitaRepuesto(CitaId, RepuestoId)`: una cita acumula cantidades en una sola línea por repuesto.
 - Índice en `Repuesto(Activo)`.
 - Índice en `AuditoriaLog(FechaHora)`.
@@ -1322,7 +1315,7 @@ El resultado en `publish/` incluye el runtime, por lo que el servidor no necesit
 2. Configurar `ASPNETCORE_ENVIRONMENT=Production`.
 3. Definir la cadena de conexión por variable de entorno o secreto del panel:
    ```text
-   ConnectionStrings__DefaultConnection=server=...;database=...;user=...;password=...;SslMode=Preferred;
+   ConnectionStrings__DefaultConnection=Host=TU_HOST;Port=5432;Database=TU_BD;Username=TU_USUARIO;Password=TU_PASSWORD;
    ```
 4. Desactivar el seed de demostración:
    ```text
@@ -1334,7 +1327,7 @@ El resultado en `publish/` incluye el runtime, por lo que el servidor no necesit
    ZonaHoraria=America/Costa_Rica
    ```
 7. Asegurar que `App_Data/Keys/` exista y sea escribible para conservar las cookies entre reciclajes.
-8. Verificar que el usuario MySQL tenga permisos de migración en el primer arranque (o ejecutar `dotnet ef database update` antes de publicar).
+8. Verificar que el usuario PostgreSQL tenga permisos de migración en el primer arranque (o ejecutar `dotnet ef database update` antes de publicar).
 
 ### Particularidades del despliegue actual
 
@@ -1346,14 +1339,14 @@ El resultado en `publish/` incluye el runtime, por lo que el servidor no necesit
 
 ### Checklist de producción
 
-- [ ] Contraseña de MySQL rotada y fuera de `appsettings.json`.
+- [ ] Contraseña de PostgreSQL rotada y fuera de `appsettings.json`.
 - [ ] `Seed:GlobalAdmin:Password` cambiado.
 - [ ] `DatabaseSettings:SeedDemoData=false`.
 - [ ] `DatabaseSettings:ResetOnStartup=false`.
 - [ ] `ZonaHoraria` verificada en el servidor (por defecto `America/Costa_Rica`).
 - [ ] HTTPS habilitado (o proxy con TLS) y cookie `Secure` cuando sea posible.
 - [ ] `App_Data/Keys` persistente y con backup.
-- [ ] Copias de seguridad de MySQL.
+- [ ] Copias de seguridad de PostgreSQL.
 - [ ] Migraciones probadas contra una copia de la base.
 - [ ] Logs revisados y sin datos sensibles.
 - [ ] Rate limiting / bloqueo de intentos de login (pendiente).
@@ -1536,21 +1529,21 @@ La validación original fue manual: se recorrieron los flujos en el navegador y 
 | Nivel | Alcance | Herramientas | Requisito |
 |---|---|---|---|
 | Unitarias | Reglas puras de dominio, sin base de datos ni reloj real. | xUnit 2.9.3 | Ninguno |
-| Integración | `CitaService` con EF Core, Pomelo, migraciones y auditoría sobre MySQL 8.0.41 efímero. | xUnit + Testcontainers.MySql 4.17.0 | Docker |
-| E2E (futuro) | Flujos Blazor completos: login, agenda, cancelación y vista del mecánico. | Playwright | App + MySQL |
+| Integración | `CitaService` con EF Core, Npgsql, migraciones y auditoría sobre PostgreSQL 17 efímero. | xUnit + Testcontainers.PostgreSql 4.17.0 | Docker |
+| E2E (futuro) | Flujos Blazor completos: login, agenda, cancelación y vista del mecánico. | Playwright | App + PostgreSQL |
 
 ```mermaid
 flowchart LR
     A[dotnet test] --> B{Categoría}
     B -->|Unitaria| C[Reglas puras<br/>sin Docker]
     B -->|Integración| D{Docker disponible}
-    D -->|Sí| E[MySQL 8.0.41<br/>contenedor efímero]
+    D -->|Sí| E[PostgreSQL 17<br/>contenedor efímero]
     D -->|No| F[SKIP con motivo]
     E --> G[Migraciones reales + seed]
     G --> H[CitaService + auditoría]
 ```
 
-La decisión de usar **MySQL real** y no SQLite o el proveedor en memoria es deliberada: Pomelo traduce `TimeOnly`, `decimal`, índices únicos y borrados de forma distinta; además, las pruebas de integración aplican las **migraciones reales**, no un `EnsureCreated()`. Un proveedor en memoria habría aprobado consultas que MySQL rechaza.
+La decisión de usar **PostgreSQL real** y no SQLite o el proveedor en memoria es deliberada: Npgsql traduce `TimeOnly`, `decimal`, índices únicos y borrados de forma distinta; además, las pruebas de integración aplican las **migraciones reales**, no un `EnsureCreated()`. Un proveedor en memoria habría aprobado consultas que PostgreSQL rechaza.
 
 ### Cobertura actual
 
@@ -1566,7 +1559,7 @@ La decisión de usar **MySQL real** y no SQLite o el proveedor en memoria es del
 | `Unit/RentabilidadTests.cs` | Repuestos cobrados vs. incluidos, costo total, total facturado, utilidad bruta y cálculos por línea. |
 | `Integration/CitaServiceTests.cs` | Domingo, cierre, mecánico y servicio inactivos, especialidad, solape, cancelación tardía/no tardía, transiciones de estado, congelamiento del precio, cambio de precio al cambiar de servicio y conservación al reprogramar. |
 
-**Total: 113 pruebas** (99 unitarias + 14 de integración). Las unitarias corren en menos de un segundo; las de integración tardan lo que tarda en arrancar el contenedor (decenas de segundos la primera vez).
+**Total: 149 pruebas** (135 unitarias + 14 de integración). Las unitarias corren en menos de un segundo; las de integración tardan lo que tarda en arrancar el contenedor (decenas de segundos la primera vez).
 
 ### Ejecución local
 
@@ -1586,7 +1579,7 @@ dotnet test tests/Mecano.Tests/Mecano.Tests.csproj --filter "Category=Integratio
 La salida de una corrida unitaria sana termina así:
 
 ```text
-Correctas! - Con error: 0, Superado: 99, Omitido: 0, Total: 99
+Correctas! - Con error: 0, Superado: 135, Omitido: 0, Total: 135
 ```
 
 Las pruebas de integración usan `[SkippableFact]` y `Skip.IfNot`; si el daemon de Docker no responde, aparecen como **omitidas** con un motivo explícito, no como fallos. Eso evita confundir un entorno incompleto con una regresión.
@@ -1615,16 +1608,16 @@ public class ReglasCitaTests
 }
 ```
 
-### Integración con MySQL efímero
+### Integración con PostgreSQL 17 efímero
 
-`Integration/MySqlFixture.cs` implementa `IAsyncLifetime` y:
+`Integration/PostgresFixture.cs` implementa `IAsyncLifetime` y:
 
 1. Comprueba que Docker responda; si no, marca la suite como omitida.
-2. Levanta `mysql:8.0.41` con Testcontainers y una base `mecano_tests` desechable.
+2. Levanta `postgres:17-alpine` con Testcontainers y una base `mecano_tests` desechable.
 3. Aplica `Database.MigrateAsync()` con las migraciones del proyecto.
 4. Siembra un conjunto mínimo: dos categorías, tres servicios (uno inactivo), tres mecánicos (uno inactivo), un cliente y un vehículo.
 
-Cada prueba crea su propio `MySQLDBContext` con `TestDbContextFactory` y llama a los servicios reales. `FakeAuthenticationStateProvider` simula una sesión sin usuario autenticado para que `AuditoriaService` conserve la identidad que recibe. No se usan credenciales de producción: la contraseña del contenedor es efímera y solo existe mientras dura la prueba.
+Cada prueba crea su propio `MecanoDBContext` con `TestDbContextFactory` y llama a los servicios reales. `FakeAuthenticationStateProvider` simula una sesión sin usuario autenticado para que `AuditoriaService` conserve la identidad que recibe. No se usan credenciales de producción: la contraseña del contenedor es efímera y solo existe mientras dura la prueba.
 
 Los casos sensibles al reloj —cancelación con 23 h y con 25 h— insertan la cita directamente con la fecha y hora calculadas, en lugar de depender de un reloj real dentro del servicio. `CitaService` recibe `IReloj`; en integración se usa `RelojTaller` con `TimeProvider.System` y la zona del host, mientras que `Unit/RelojTests.cs` prueba el reloj determinista sin base de datos.
 
@@ -1634,8 +1627,8 @@ El workflow vive en [`.github/workflows/ci.yml`](.github/workflows/ci.yml) y sep
 
 | Job | Runner | Contenido |
 |---|---|---|
-| `unitarias` | `windows-latest` | Restore, build en `Release` y las 99 pruebas unitarias. Publica el `.trx` como artefacto. |
-| `integracion` | `ubuntu-latest` | Restore/build con RID `linux-x64` y las 14 pruebas contra MySQL. Docker ya está disponible en el runner. |
+| `unitarias` | `windows-latest` | Restore, build en `Release` y las 135 pruebas unitarias. Publica el `.trx` como artefacto. |
+| `integracion` | `ubuntu-latest` | Restore/build con RID `linux-x64` y las 14 pruebas contra PostgreSQL 17. Docker ya está disponible en el runner. |
 
 El proyecto web se publica `self-contained win-x64`. Para el job Linux se pasan `-p:SelfContained=false -p:RuntimeIdentifier=linux-x64`: se compila y prueba el mismo código sin descargar el runtime de Windows. El artefacto de despliegue no cambia.
 
@@ -1672,7 +1665,7 @@ Para un agente de código, la suite funciona como un contrato ejecutable: puede 
 | Decisión | Valor para un agente |
 |---|---|
 | Reglas puras en `Entidad/Utilidades` | Feedback en segundos, sin Docker ni base de datos. |
-| Integración con MySQL real | Detecta traducciones EF, migraciones y constraints que un mock ocultaría. |
+| Integración con PostgreSQL real | Detecta traducciones EF, migraciones y constraints que un mock ocultaría. |
 | `[SkippableFact]` con motivo | Distingue “no hay Docker” de “hay una regresión”. |
 | Filtros por categoría | Permite iterar con la suite rápida y reservar el contenedor para el cierre. |
 | Workflow con jobs separados | El agente recibe una señal clara de qué falló: compilación, reglas o infraestructura. |
@@ -1681,10 +1674,10 @@ Para un agente de código, la suite funciona como un contrato ejecutable: puede 
 
 | Tema | Estado | Siguiente paso |
 |---|---|---|
-| Cobertura de servicios | Solo `CitaService` tiene pruebas de integración; `RepuestoService` y `CitaRepuestoService` se validan por reglas unitarias y uso manual. | Agregar pruebas de `ClienteService`, `VehiculoService`, `AuthServices`, `AuditoriaService` y del flujo de stock con MySQL. |
+| Cobertura de servicios | Solo `CitaService` tiene pruebas de integración; `RepuestoService` y `CitaRepuestoService` se validan por reglas unitarias y uso manual. | Agregar pruebas de `ClienteService`, `VehiculoService`, `AuthServices`, `AuditoriaService` y del flujo de stock con PostgreSQL. |
 | API HTTP | `/api/auth/login` y `/logout` no tienen pruebas. | Usar `WebApplicationFactory` para códigos, cookies y `ReturnUrl`. |
 | E2E | Sin pruebas de interfaz automatizadas. | Playwright para login, agenda y cancelación. |
-| Aviso NuGet | `MySqlConnector` 2.4.0 (transitivo de Pomelo 9.0.0) reporta `NU1902` moderado; 2.6.1 corrige el aviso. | Agregar una referencia directa a 2.6.1, correr la suite completa y desplegar. |
+| Aviso NuGet | Eliminado: el proyecto ya usa Npgsql. | Ninguna |
 
 ---
 
@@ -1719,7 +1712,7 @@ Para un agente de código, la suite funciona como un contrato ejecutable: puede 
 
 - Cada regla compartida en `Entidad/Utilidades` debe tener al menos una prueba unitaria en `tests/Mecano.Tests/Unit`.
 - Los cambios en `CitaService` deben acompañarse de una prueba de integración; no se reemplaza el `DbContext` por mocks.
-- Las pruebas que necesitan MySQL llevan `[Trait("Category", "Integration")]` para poder filtrarlas.
+- Las pruebas que necesitan PostgreSQL llevan `[Trait("Category", "Integration")]` para poder filtrarlas.
 - No commitear credenciales reales en fixtures: los contenedores usan credenciales efímeras.
 - Antes de abrir un PR: `dotnet test tests/Mecano.Tests/Mecano.Tests.csproj`.
 
@@ -1732,7 +1725,7 @@ dotnet ef database update
 
 - No editar el `ModelSnapshot` a mano.
 - Revisar el SQL generado antes de aplicarlo en producción.
-- El baseline actual es `20261025052645_InitialCreate`; las migraciones posteriores son incrementales.
+- El baseline actual es `20261222020244_InitialCreate` (PostgreSQL); las migraciones posteriores son incrementales.
 
 ### Seguridad y secretos
 
@@ -1768,8 +1761,7 @@ Mecano es un proyecto académico de **Análisis de Sistemas II**, XII cuatrimest
 ### Tecnologías y recursos
 
 - [.NET](https://dotnet.microsoft.com/) y [ASP.NET Core Blazor](https://learn.microsoft.com/aspnet/core/blazor/)
-- [Entity Framework Core](https://learn.microsoft.com/ef/core/) y [Pomelo.EntityFrameworkCore.MySql](https://github.com/PomeloFoundation/Pomelo.EntityFrameworkCore.MySql)
-- [MySQL](https://www.mysql.com/)
+- [Entity Framework Core](https://learn.microsoft.com/ef/core/) y [Npgsql.EntityFrameworkCore.PostgreSQL](https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL)
 - [Blazor-ApexCharts](https://github.com/apexcharts/Blazor-ApexCharts)
 - [Bootstrap](https://getbootstrap.com/) y [Bootstrap Icons](https://icons.getbootstrap.com/)
 

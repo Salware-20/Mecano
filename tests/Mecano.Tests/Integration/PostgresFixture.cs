@@ -4,20 +4,20 @@ using Mecano.Entidad.Clases;
 using Mecano.Entidad.Constantes;
 using Mecano.Logica.Utilidades;
 using Microsoft.EntityFrameworkCore;
-using Testcontainers.MySql;
+using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace Mecano.Tests.Integration;
 
 /// <summary>
-/// Levanta un MySQL 8 efímero con Testcontainers, aplica las migraciones reales
+/// Levanta un PostgreSQL 17 efímero con Testcontainers, aplica las migraciones reales
 /// y siembra el mínimo necesario para probar los servicios de citas.
 /// Si Docker no está disponible, las pruebas se omiten en lugar de fallar.
 /// </summary>
-public sealed class MySqlFixture : IAsyncLifetime
+public sealed class PostgresFixture : IAsyncLifetime
 {
-    private MySqlContainer? _container;
-    private DbContextOptions<MySQLDBContext>? _options;
+    private PostgreSqlContainer? _container;
+    private DbContextOptions<MecanoDBContext>? _options;
 
     public string? ConnectionString { get; private set; }
     public string? SkipReason { get; private set; }
@@ -44,7 +44,7 @@ public sealed class MySqlFixture : IAsyncLifetime
 
         try
         {
-            _container = new MySqlBuilder("mysql:8.0.41")
+            _container = new PostgreSqlBuilder("postgres:17-alpine")
                 .WithDatabase("mecano_tests")
                 .WithUsername("mecano")
                 .WithPassword("MecanoTest123!")
@@ -52,8 +52,8 @@ public sealed class MySqlFixture : IAsyncLifetime
 
             await _container.StartAsync();
             ConnectionString = _container.GetConnectionString();
-            _options = new DbContextOptionsBuilder<MySQLDBContext>()
-                .UseMySql(ConnectionString, new MySqlServerVersion(new Version(8, 0, 41)))
+            _options = new DbContextOptionsBuilder<MecanoDBContext>()
+                .UseNpgsql(ConnectionString)
                 .Options;
 
             await using var context = CreateContext();
@@ -62,18 +62,20 @@ public sealed class MySqlFixture : IAsyncLifetime
         }
         catch (Exception ex)
         {
-            SkipReason = $"No se pudo preparar MySQL de pruebas: {ex.Message}";
+            SkipReason = $"No se pudo preparar PostgreSQL de pruebas: {ex.Message}";
             ConnectionString = null;
             await DisposeAsync();
         }
     }
 
-    public MySQLDBContext CreateContext()
+    public MecanoDBContext CreateContext()
     {
         if (_options is null)
-            throw new InvalidOperationException("El contenedor de MySQL no está disponible.");
+        {
+            throw new InvalidOperationException("El contenedor de PostgreSQL no está disponible.");
+        }
 
-        return new MySQLDBContext(_options);
+        return new MecanoDBContext(_options);
     }
 
     public async Task DisposeAsync()
@@ -85,7 +87,7 @@ public sealed class MySqlFixture : IAsyncLifetime
         }
     }
 
-    private async Task SeedAsync(MySQLDBContext context)
+    private async Task SeedAsync(MecanoDBContext context)
     {
         var frenos = new Categoria { Nombre = "Frenos", Descripcion = "Sistema de frenos" };
         var motor = new Categoria { Nombre = "Motor", Descripcion = "Sistema de motor" };
@@ -221,7 +223,7 @@ public sealed class MySqlFixture : IAsyncLifetime
     }
 }
 
-[CollectionDefinition("MySQL")]
-public sealed class MySqlCollection : ICollectionFixture<MySqlFixture>
+[CollectionDefinition("Postgres")]
+public sealed class PostgresCollection : ICollectionFixture<PostgresFixture>
 {
 }

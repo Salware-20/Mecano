@@ -13,10 +13,10 @@ namespace Mecano.Logica.Servicios;
 
 public class CategoriaService : ICategoriaService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<CategoriaService> _logger;
 
-    public CategoriaService(IDbContextFactory<MySQLDBContext> factory, ILogger<CategoriaService> logger)
+    public CategoriaService(IDbContextFactory<MecanoDBContext> factory, ILogger<CategoriaService> logger)
     {
         _factory = factory;
         _logger = logger;

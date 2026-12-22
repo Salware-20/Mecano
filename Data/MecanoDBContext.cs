@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Mecano.Data
 {
-    public class MySQLDBContext : DbContext
+    public class MecanoDBContext : DbContext
     {
         private readonly IReloj? _reloj;
 
@@ -12,7 +12,7 @@ namespace Mecano.Data
         /// El reloj es opcional para que las pruebas y el design-time puedan crear
         /// el contexto sin un host completo. En producción siempre lo inyecta el DI.
         /// </summary>
-        public MySQLDBContext(DbContextOptions<MySQLDBContext> options, IReloj? reloj = null)
+        public MecanoDBContext(DbContextOptions<MecanoDBContext> options, IReloj? reloj = null)
             : base(options)
         {
             _reloj = reloj;
@@ -114,6 +114,52 @@ namespace Mecano.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            // Npgsql mapea DateTime a "timestamp with time zone" por defecto y
+            // rechaza escribir DateTime con Kind Local/Unspecified. El dominio
+            // guarda hora de pared del taller (DateTime sin Kind UTC), así que
+            // se fuerza "timestamp without time zone" en todas las propiedades
+            // DateTime/DateTime?.
+
+            modelBuilder.Entity<Cita>()
+                .Property(c => c.Fecha)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<Cita>()
+                .Property(c => c.FechaCreacion)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<CitaRepuesto>()
+                .Property(cr => cr.FechaAgregado)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<AuditoriaLog>()
+                .Property(a => a.FechaHora)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<Repuesto>()
+                .Property(r => r.FechaCreacion)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<Repuesto>()
+                .Property(r => r.FechaActualizacion)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<NotificacionLog>()
+                .Property(n => n.FechaEnvio)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<InspeccionMarca>()
+                .Property(m => m.CreadoEn)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<Comentario>()
+                .Property(cm => cm.FechaHora)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<Comentario>()
+                .Property(cm => cm.EditadoEn)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<Cliente>()
+                .Property(c => c.FechaRegistro)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<InspeccionVehicular>()
+                .Property(i => i.FechaCreacion)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<InspeccionVehicular>()
+                .Property(i => i.FechaActualizacion)
+                .HasColumnType("timestamp without time zone");
 
             // Cliente - Cita: One client has many appointments
             modelBuilder.Entity<Cliente>()
@@ -223,7 +269,7 @@ namespace Mecano.Data
                 .Property(r => r.PrecioVenta)
                 .HasPrecision(10, 2);
 
-            // El código es opcional; MySQL permite varios NULL en un índice único.
+            // El código es opcional; PostgreSQL permite varios NULL en un índice único.
             modelBuilder.Entity<Repuesto>()
                 .HasIndex(r => r.Codigo)
                 .IsUnique();

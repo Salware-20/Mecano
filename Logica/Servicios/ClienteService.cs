@@ -7,18 +7,19 @@ using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Mecano.Logica.Servicios;
 
 public class ClienteService : IClienteService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<ClienteService> _logger;
     private readonly IAuditoriaService _auditoria;
     private readonly IReloj _reloj;
 
     public ClienteService(
-        IDbContextFactory<MySQLDBContext> factory,
+        IDbContextFactory<MecanoDBContext> factory,
         ILogger<ClienteService> logger,
         IAuditoriaService auditoria,
         IReloj reloj)
@@ -50,9 +51,9 @@ public class ClienteService : IClienteService
         if (!incluirIdentificacion)
         {
             return query.Where(c =>
-                EF.Functions.Like(c.NombreCompleto, $"%{termino}%")
-                || c.Vehiculos.Any(v => EF.Functions.Like(v.Placa, $"%{termino}%")
-                    || (placaNormalizada.Length > 0 && EF.Functions.Like(v.Placa, $"%{placaNormalizada}%"))));
+                EF.Functions.ILike(c.NombreCompleto, $"%{termino}%")
+                || c.Vehiculos.Any(v => EF.Functions.ILike(v.Placa, $"%{termino}%")
+                    || (placaNormalizada.Length > 0 && EF.Functions.ILike(v.Placa, $"%{placaNormalizada}%"))));
         }
 
         var digitos = Formatos.SoloDigitos(termino);
@@ -63,11 +64,11 @@ public class ClienteService : IClienteService
         // que "1-0111" encuentre 101110111 y "ABC-123" encuentre ABC123.
         // El nombre no se normaliza: no es un campo numérico/alcanumérico canónico.
         return query.Where(c =>
-            EF.Functions.Like(c.NombreCompleto, $"%{termino}%")
-            || EF.Functions.Like(c.CedulaIdentidad, $"%{termino}%")
-            || (digitos.Length > 0 && EF.Functions.Like(c.CedulaIdentidad, $"%{digitos}%"))
-            || c.Vehiculos.Any(v => EF.Functions.Like(v.Placa, $"%{termino}%")
-                || (placaNormalizada.Length > 0 && EF.Functions.Like(v.Placa, $"%{placaNormalizada}%"))));
+            EF.Functions.ILike(c.NombreCompleto, $"%{termino}%")
+            || EF.Functions.ILike(c.CedulaIdentidad, $"%{termino}%")
+            || (digitos.Length > 0 && EF.Functions.ILike(c.CedulaIdentidad, $"%{digitos}%"))
+            || c.Vehiculos.Any(v => EF.Functions.ILike(v.Placa, $"%{termino}%")
+                || (placaNormalizada.Length > 0 && EF.Functions.ILike(v.Placa, $"%{placaNormalizada}%"))));
     }
 
     /// <summary>

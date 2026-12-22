@@ -27,11 +27,11 @@ namespace Mecano.Entidad.Clases
         public string? Descripcion { get; set; }
 
         /// <summary>Costo de compra al proveedor. Se usa para calcular la utilidad bruta.</summary>
-        [Column(TypeName = "decimal(10,2)")]
+        [Column(TypeName = "numeric(10,2)")]
         public decimal Costo { get; set; }
 
         /// <summary>Precio de venta al cliente. Puede ser cero si el taller lo obsequia.</summary>
-        [Column(TypeName = "decimal(10,2)")]
+        [Column(TypeName = "numeric(10,2)")]
         public decimal PrecioVenta { get; set; }
 
         /// <summary>Existencias actuales. Nunca debe quedar en negativo.</summary>

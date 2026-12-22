@@ -7,16 +7,16 @@ using Mecano.Logica.Interfaces;
 using Mecano.Logica.Utilidades;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using MySqlConnector;
+using Npgsql;
 
 namespace Mecano.Logica.Servicios
 {
     public class AuthServices : IAuthServices
     {
-        private readonly IDbContextFactory<MySQLDBContext> _DB;
+        private readonly IDbContextFactory<MecanoDBContext> _DB;
         private readonly ILogger<AuthServices> _logger;
 
-        public AuthServices(IDbContextFactory<MySQLDBContext> dB, ILogger<AuthServices> logger)
+        public AuthServices(IDbContextFactory<MecanoDBContext> dB, ILogger<AuthServices> logger)
         {
             _DB = dB;
             _logger = logger;
@@ -134,7 +134,7 @@ namespace Mecano.Logica.Servicios
                 _logger.LogWarning("Intento de login rechazado: Correo no encontrado en Administradores ni Mecánicos ({Email}).", cleanEmail);
                 return null;
             }
-            catch (MySqlException ex)
+            catch (NpgsqlException ex)
             {
                 _logger.LogCritical(ex, "Error de conexión a base de datos durante login para {Email}", email?.Trim());
                 throw new ServicioNoDisponibleException("Servicio temporalmente no disponible.", ex);

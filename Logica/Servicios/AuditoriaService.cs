@@ -16,13 +16,13 @@ namespace Mecano.Logica.Servicios
 {
     public class AuditoriaService : IAuditoriaService
     {
-        private readonly IDbContextFactory<MySQLDBContext> _factory;
+        private readonly IDbContextFactory<MecanoDBContext> _factory;
         private readonly AuthenticationStateProvider _authStateProvider;
         private readonly ILogger<AuditoriaService> _logger;
         private readonly IReloj _reloj;
 
         public AuditoriaService(
-            IDbContextFactory<MySQLDBContext> factory,
+            IDbContextFactory<MecanoDBContext> factory,
             AuthenticationStateProvider authStateProvider,
             ILogger<AuditoriaService> logger,
             IReloj reloj)
@@ -71,7 +71,7 @@ namespace Mecano.Logica.Servicios
         /// su rastro de auditoría comparten la misma transacción.
         /// </summary>
         public async Task AgregarEnContextoAsync(
-            MySQLDBContext context,
+            MecanoDBContext context,
             string tipoAccion,
             string entidadAfectada,
             string? entidadId,
@@ -161,15 +161,17 @@ namespace Mecano.Logica.Servicios
             if (!string.IsNullOrWhiteSpace(filtro.TipoAccion))
             {
                 var tipo = filtro.TipoAccion.Trim();
-                query = query.Where(l => l.TipoAccion.Contains(tipo));
+                var tipoNormalizado = tipo.ToLower();
+                query = query.Where(l => l.TipoAccion.ToLower().Contains(tipoNormalizado));
             }
 
             if (!string.IsNullOrWhiteSpace(filtro.UsuarioNombre))
             {
                 var nombre = filtro.UsuarioNombre.Trim();
+                var nombreNormalizado = nombre.ToLower();
                 query = query.Where(l =>
-                    (l.UsuarioNombre != null && l.UsuarioNombre.Contains(nombre))
-                    || (l.UsuarioRol != null && l.UsuarioRol.Contains(nombre)));
+                    (l.UsuarioNombre != null && l.UsuarioNombre.ToLower().Contains(nombreNormalizado))
+                    || (l.UsuarioRol != null && l.UsuarioRol.ToLower().Contains(nombreNormalizado)));
             }
 
             var total = await query.CountAsync();

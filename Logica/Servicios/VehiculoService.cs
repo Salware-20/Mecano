@@ -11,13 +11,13 @@ namespace Mecano.Logica.Servicios;
 
 public class VehiculoService : IVehiculoService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<VehiculoService> _logger;
     private readonly IAuditoriaService _auditoria;
     private readonly IReloj _reloj;
 
     public VehiculoService(
-        IDbContextFactory<MySQLDBContext> factory,
+        IDbContextFactory<MecanoDBContext> factory,
         ILogger<VehiculoService> logger,
         IAuditoriaService auditoria,
         IReloj reloj)

@@ -3,19 +3,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Mecano.Tests.Integration;
 
-public sealed class TestDbContextFactory : IDbContextFactory<MySQLDBContext>
+public sealed class TestDbContextFactory : IDbContextFactory<MecanoDBContext>
 {
-    private readonly DbContextOptions<MySQLDBContext> _options;
+    private readonly DbContextOptions<MecanoDBContext> _options;
 
     public TestDbContextFactory(string connectionString)
     {
-        _options = new DbContextOptionsBuilder<MySQLDBContext>()
-            .UseMySql(connectionString, new MySqlServerVersion(new Version(8, 0, 41)))
+        _options = new DbContextOptionsBuilder<MecanoDBContext>()
+            .UseNpgsql(connectionString)
             .Options;
     }
 
-    public MySQLDBContext CreateDbContext() => new(_options);
+    public MecanoDBContext CreateDbContext() => new(_options);
 
-    public Task<MySQLDBContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
+    public Task<MecanoDBContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(CreateDbContext());
 }

@@ -8,13 +8,13 @@ using Xunit;
 
 namespace Mecano.Tests.Integration;
 
-[Collection("MySQL")]
+[Collection("Postgres")]
 [Trait("Category", "Integration")]
 public class InspeccionServiceTests : IAsyncLifetime
 {
-    private readonly MySqlFixture _fixture;
+    private readonly PostgresFixture _fixture;
 
-    public InspeccionServiceTests(MySqlFixture fixture)
+    public InspeccionServiceTests(PostgresFixture fixture)
     {
         _fixture = fixture;
     }

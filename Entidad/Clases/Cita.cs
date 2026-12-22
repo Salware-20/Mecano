@@ -32,7 +32,7 @@ namespace Mecano.Entidad.Clases
         /// cambia <see cref="Servicio.Precio"/>; solo se actualiza si la cita cambia
         /// de servicio. Es la base del reporte financiero.
         /// </summary>
-        [Column(TypeName = "decimal(10,2)")]
+        [Column(TypeName = "numeric(10,2)")]
         public decimal PrecioAcordado { get; set; }
 
         // Relación N:M: una cita puede tener varios mecánicos de la misma especialidad.

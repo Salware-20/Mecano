@@ -15,14 +15,14 @@ namespace Mecano.Data
 {
     public class DbSeeder
     {
-        private readonly IDbContextFactory<MySQLDBContext> _factory;
+        private readonly IDbContextFactory<MecanoDBContext> _factory;
         private readonly IConfiguration _configuration;
         private readonly IWebHostEnvironment _environment;
         private readonly ILogger<DbSeeder> _logger;
         private readonly IReloj _reloj;
 
         public DbSeeder(
-            IDbContextFactory<MySQLDBContext> factory,
+            IDbContextFactory<MecanoDBContext> factory,
             IConfiguration configuration,
             IWebHostEnvironment environment,
             ILogger<DbSeeder> logger,
@@ -220,7 +220,7 @@ namespace Mecano.Data
             var globalAdminEmail = _configuration["Seed:GlobalAdmin:Email"] ?? CorreoCorporativo.Componer("adminglobal");
             var globalAdminPassword = _configuration["Seed:GlobalAdmin:Password"] ?? "AdminGlobal123*";
 
-            var adminGlobal = await context.Administradors.FirstOrDefaultAsync(a => a.EsAdminGlobal || a.Email == globalAdminEmail);
+            var adminGlobal = await context.Administradors.FirstOrDefaultAsync(a => a.EsAdminGlobal || a.Email.ToLower() == globalAdminEmail.Trim().ToLowerInvariant());
             if (adminGlobal is null)
             {
                 adminGlobal = new Administrador

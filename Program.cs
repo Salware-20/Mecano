@@ -57,11 +57,9 @@ if (!Directory.Exists(keysPath))
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
-var serverVersion = new MySqlServerVersion(new Version(8, 0, 41));
-
-builder.Services.AddDbContextFactory<MySQLDBContext>(
+builder.Services.AddDbContextFactory<MecanoDBContext>(
     DbContextOptions => {
-        DbContextOptions.UseMySql(connectionString, serverVersion)
+        DbContextOptions.UseNpgsql(connectionString)
             .LogTo(Console.WriteLine, LogLevel.Information);
             
         // Seguridad: Protegemos la exposición de datos sensibles sólo para desarrollo

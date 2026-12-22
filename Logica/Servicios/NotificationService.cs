@@ -12,12 +12,12 @@ namespace Mecano.Logica.Servicios;
 
 public class NotificationService : INotificationService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<NotificationService> _logger;
     private readonly IReloj _reloj;
 
     public NotificationService(
-        IDbContextFactory<MySQLDBContext> factory,
+        IDbContextFactory<MecanoDBContext> factory,
         ILogger<NotificationService> logger,
         IReloj reloj)
     {

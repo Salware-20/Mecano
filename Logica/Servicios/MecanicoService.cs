@@ -13,10 +13,10 @@ namespace Mecano.Logica.Servicios;
 
 public class MecanicoService : IMecanicoService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<MecanicoService> _logger;
 
-    public MecanicoService(IDbContextFactory<MySQLDBContext> factory, ILogger<MecanicoService> logger)
+    public MecanicoService(IDbContextFactory<MecanoDBContext> factory, ILogger<MecanicoService> logger)
     {
         _factory = factory;
         _logger = logger;
@@ -294,8 +294,8 @@ public class MecanicoService : IMecanicoService
 
         // Los emails de Administrador pueden no estar en minúsculas (RegisterAdminAsync
         // guarda email.Trim() sin ToLower), por lo que se normaliza en la consulta.
-        // La colación utf8mb4_0900_ai_ci de MySQL hace la comparación insensible al caso,
-        // pero normalizamos explícitamente para coherencia con el valor ya normalizado.
+        // PostgreSQL no tiene colación case-insensitive por defecto, así que normalizamos
+        // explícitamente para coherencia con el valor ya normalizado.
         if (await context.Administradors.AnyAsync(a => a.Email.ToLower() == normalized))
             return true;
 

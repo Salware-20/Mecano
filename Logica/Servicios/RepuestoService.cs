@@ -10,17 +10,18 @@ using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Mecano.Logica.Servicios
 {
     public class RepuestoService : IRepuestoService
     {
-        private readonly IDbContextFactory<MySQLDBContext> _factory;
+        private readonly IDbContextFactory<MecanoDBContext> _factory;
         private readonly ILogger<RepuestoService> _logger;
         private readonly IAuditoriaService _auditoria;
 
         public RepuestoService(
-            IDbContextFactory<MySQLDBContext> factory,
+            IDbContextFactory<MecanoDBContext> factory,
             ILogger<RepuestoService> logger,
             IAuditoriaService auditoria)
         {
@@ -51,8 +52,8 @@ namespace Mecano.Logica.Servicios
             {
                 var patron = $"%{termino.Trim()}%";
                 query = query.Where(r =>
-                    EF.Functions.Like(r.Nombre, patron) ||
-                    (r.Codigo != null && EF.Functions.Like(r.Codigo, patron)));
+                    EF.Functions.ILike(r.Nombre, patron) ||
+                    (r.Codigo != null && EF.Functions.ILike(r.Codigo, patron)));
             }
 
             return await query

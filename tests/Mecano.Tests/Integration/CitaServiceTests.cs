@@ -9,13 +9,13 @@ using Xunit;
 
 namespace Mecano.Tests.Integration;
 
-[Collection("MySQL")]
+[Collection("Postgres")]
 [Trait("Category", "Integration")]
 public class CitaServiceTests : IAsyncLifetime
 {
-    private readonly MySqlFixture _fixture;
+    private readonly PostgresFixture _fixture;
 
-    public CitaServiceTests(MySqlFixture fixture)
+    public CitaServiceTests(PostgresFixture fixture)
     {
         _fixture = fixture;
     }

@@ -53,7 +53,7 @@ jobs:
           if-no-files-found: ignore
 
   integracion:
-    name: Pruebas de integración (MySQL)
+    name: Pruebas de integración (PostgreSQL)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

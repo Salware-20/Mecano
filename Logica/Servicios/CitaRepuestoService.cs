@@ -14,12 +14,12 @@ namespace Mecano.Logica.Servicios
 {
     public class CitaRepuestoService : ICitaRepuestoService
     {
-        private readonly IDbContextFactory<MySQLDBContext> _factory;
+        private readonly IDbContextFactory<MecanoDBContext> _factory;
         private readonly ILogger<CitaRepuestoService> _logger;
         private readonly IAuditoriaService _auditoria;
 
         public CitaRepuestoService(
-            IDbContextFactory<MySQLDBContext> factory,
+            IDbContextFactory<MecanoDBContext> factory,
             ILogger<CitaRepuestoService> logger,
             IAuditoriaService auditoria)
         {
@@ -280,7 +280,7 @@ namespace Mecano.Logica.Servicios
         /// consumió las existencias entre la lectura y la escritura, no se actualiza
         /// ninguna fila y se informa el faltante.
         /// </summary>
-        private static async Task DescontarStockAsync(MySQLDBContext context, Repuesto repuesto, int cantidad)
+        private static async Task DescontarStockAsync(MecanoDBContext context, Repuesto repuesto, int cantidad)
         {
             var afectadas = await context.Repuesto
                 .Where(r => r.RepuestoId == repuesto.RepuestoId && r.Activo && r.Stock >= cantidad)
@@ -294,7 +294,7 @@ namespace Mecano.Logica.Servicios
             }
         }
 
-        private static Task DevolverStockAsync(MySQLDBContext context, int repuestoId, int cantidad) =>
+        private static Task DevolverStockAsync(MecanoDBContext context, int repuestoId, int cantidad) =>
             context.Repuesto
                 .Where(r => r.RepuestoId == repuestoId)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.Stock, r => r.Stock + cantidad));

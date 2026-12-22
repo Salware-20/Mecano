@@ -21,12 +21,12 @@ namespace Mecano.Logica.Servicios;
 /// </summary>
 public class AdministradorService : IAdministradorService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<AdministradorService> _logger;
     private readonly IAuditoriaService _auditoria;
 
     public AdministradorService(
-        IDbContextFactory<MySQLDBContext> factory,
+        IDbContextFactory<MecanoDBContext> factory,
         ILogger<AdministradorService> logger,
         IAuditoriaService auditoria)
     {

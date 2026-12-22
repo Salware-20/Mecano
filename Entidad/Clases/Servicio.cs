@@ -17,7 +17,7 @@ namespace Mecano.Entidad.Clases
         [MaxLength(500)]
         public string? Descripcion { get; set; }
 
-        [Column(TypeName = "decimal(10,2)")]
+        [Column(TypeName = "numeric(10,2)")]
         public decimal Precio { get; set; }
 
         /// <summary>Estimated duration of the service in minutes.</summary>

@@ -29,13 +29,13 @@ namespace Mecano.Entidad.Clases
         [MaxLength(30)]
         public string Vista { get; set; } = string.Empty;
 
-        [Column(TypeName = "decimal(5,2)")]
+        [Column(TypeName = "numeric(5,2)")]
         public decimal PosX { get; set; }
 
-        [Column(TypeName = "decimal(5,2)")]
+        [Column(TypeName = "numeric(5,2)")]
         public decimal PosY { get; set; }
 
-        [Column(TypeName = "decimal(5,2)")]
+        [Column(TypeName = "numeric(5,2)")]
         public decimal Tamano { get; set; }
 
         [MaxLength(500)]

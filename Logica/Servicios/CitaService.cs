@@ -5,6 +5,7 @@ using System.Linq.Expressions;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Mecano.Data;
 using Mecano.Entidad.Clases;
 using Mecano.Entidad.DTOs;
@@ -18,13 +19,13 @@ namespace Mecano.Logica.Servicios;
 
 public class CitaService : ICitaService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<CitaService> _logger;
     private readonly IAuditoriaService _auditoria;
     private readonly IReloj _reloj;
 
     public CitaService(
-        IDbContextFactory<MySQLDBContext> factory,
+        IDbContextFactory<MecanoDBContext> factory,
         ILogger<CitaService> logger,
         IAuditoriaService auditoria,
         IReloj reloj)
@@ -708,7 +709,7 @@ public class CitaService : ICitaService
     /// la misma transacción que cambia el estado: si la cancelación falla, el stock
     /// también se revierte.
     /// </summary>
-    private static async Task DevolverStockRepuestosAsync(MySQLDBContext context, Cita cita)
+    private static async Task DevolverStockRepuestosAsync(MecanoDBContext context, Cita cita)
     {
         foreach (var grupo in cita.Repuestos.GroupBy(cr => cr.RepuestoId))
         {
@@ -889,8 +890,8 @@ public class CitaService : ICitaService
         var placa = Formatos.NormalizarPlaca(termino);
 
         return query.Where(c =>
-            EF.Functions.Like(c.Cliente.NombreCompleto, $"%{termino}%")
-            || (c.Vehiculo != null && EF.Functions.Like(c.Vehiculo.Placa, $"%{termino}%"))
-            || (c.Vehiculo != null && placa.Length > 0 && EF.Functions.Like(c.Vehiculo.Placa, $"%{placa}%")));
+            EF.Functions.ILike(c.Cliente.NombreCompleto, $"%{termino}%")
+            || (c.Vehiculo != null && EF.Functions.ILike(c.Vehiculo.Placa, $"%{termino}%"))
+            || (c.Vehiculo != null && placa.Length > 0 && EF.Functions.ILike(c.Vehiculo.Placa, $"%{placa}%")));
     }
 }

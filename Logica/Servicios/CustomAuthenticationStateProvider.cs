@@ -44,7 +44,7 @@ namespace Mecano.Logica.Servicios
             // Usamos IServiceScopeFactory para evitar inyectar un DbContext/DbFactory que viva
             // todo el ciclo de vida del circuito Blazor, previniendo fugas de memoria.
             using var scope = _scopeFactory.CreateScope();
-            var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<MySQLDBContext>>();
+            var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<MecanoDBContext>>();
             using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
             // Buscamos en Administradores primero
