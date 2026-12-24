@@ -3,72 +3,77 @@ using System;
 using Mecano.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
 namespace Mecano.Data.Migrations
 {
-    [DbContext(typeof(MySQLDBContext))]
-    [Migration("20261213170127_AgregarInspeccionVehicular")]
-    partial class AgregarInspeccionVehicular
+    [DbContext(typeof(MecanoDBContext))]
+    partial class MecanoDBContextModelSnapshot : ModelSnapshot
     {
-        /// <inheritdoc />
-        protected override void BuildTargetModel(ModelBuilder modelBuilder)
+        protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
                 .HasAnnotation("ProductVersion", "9.0.20")
-                .HasAnnotation("Relational:MaxIdentifierLength", 64);
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Administrador", b =>
                 {
                     b.Property<int>("AdministradorId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("AdministradorId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("AdministradorId"));
 
                     b.Property<bool>("Activo")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Cedula")
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("CorreoNotificaciones")
                         .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("character varying(200)");
 
                     b.Property<bool>("EsAdminGlobal")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EsDueno")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("HashPassword")
                         .IsRequired()
-                        .HasColumnType("longtext");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)");
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int?>("TallerId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Telefono")
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                        .HasColumnType("character varying(20)");
 
                     b.Property<int>("TipoIdentificacion")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("AdministradorId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("Administradors");
                 });
@@ -79,44 +84,49 @@ namespace Mecano.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("Detalles")
                         .HasMaxLength(2000)
-                        .HasColumnType("varchar(2000)");
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<string>("EntidadAfectada")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("EntidadId")
                         .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
+                        .HasColumnType("character varying(100)");
 
                     b.Property<DateTime>("FechaHora")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int?>("TallerId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("TipoAccion")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("UsuarioId")
                         .HasMaxLength(450)
-                        .HasColumnType("varchar(450)");
+                        .HasColumnType("character varying(450)");
 
                     b.Property<string>("UsuarioNombre")
                         .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("UsuarioRol")
                         .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
+                        .HasColumnType("character varying(50)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("FechaHora");
+
+                    b.HasIndex("TallerId");
 
                     b.HasIndex("EntidadAfectada", "EntidadId");
 
@@ -127,19 +137,24 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("CategoriaId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("CategoriaId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("CategoriaId"));
 
                     b.Property<string>("Descripcion")
                         .IsRequired()
-                        .HasColumnType("longtext");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
-                        .HasColumnType("longtext");
+                        .HasColumnType("text");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.HasKey("CategoriaId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("Categorias");
                 });
@@ -148,40 +163,46 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("CitaId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("CitaId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("CitaId"));
 
                     b.Property<int>("ClienteId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("Estado")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("Fecha")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime>("FechaCreacion")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<TimeOnly>("HoraFin")
-                        .HasColumnType("time(6)");
+                        .HasColumnType("time without time zone");
 
                     b.Property<TimeOnly>("HoraInicio")
-                        .HasColumnType("time(6)");
+                        .HasColumnType("time without time zone");
 
                     b.Property<string>("NotasAdmin")
                         .HasMaxLength(1000)
-                        .HasColumnType("varchar(1000)");
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<decimal>("PrecioAcordado")
-                        .HasColumnType("decimal(10,2)");
+                        .HasColumnType("numeric(10,2)");
 
                     b.Property<int>("ServicioId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SucursalId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("VehiculoId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("CitaId");
 
@@ -189,9 +210,13 @@ namespace Mecano.Data.Migrations
 
                     b.HasIndex("ServicioId");
 
+                    b.HasIndex("SucursalId");
+
                     b.HasIndex("VehiculoId");
 
-                    b.HasIndex("Fecha", "Estado");
+                    b.HasIndex("TallerId", "SucursalId");
+
+                    b.HasIndex("TallerId", "Fecha", "Estado");
 
                     b.ToTable("Cita");
                 });
@@ -199,14 +224,19 @@ namespace Mecano.Data.Migrations
             modelBuilder.Entity("Mecano.Entidad.Clases.CitaMecanico", b =>
                 {
                     b.Property<int>("CitaId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("MecanicoId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.HasKey("CitaId", "MecanicoId");
 
                     b.HasIndex("MecanicoId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("CitaMecanico");
                 });
@@ -215,38 +245,43 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("CitaRepuestoId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("CitaRepuestoId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("CitaRepuestoId"));
 
                     b.Property<int>("Cantidad")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("CitaId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<bool>("CobrarAlCliente")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("tinyint(1)")
+                        .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
                     b.Property<decimal>("CostoUnitario")
                         .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasColumnType("numeric(10,2)");
 
                     b.Property<DateTime>("FechaAgregado")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<decimal>("PrecioUnitario")
                         .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasColumnType("numeric(10,2)");
 
                     b.Property<int>("RepuestoId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.HasKey("CitaRepuestoId");
 
                     b.HasIndex("RepuestoId");
+
+                    b.HasIndex("TallerId");
 
                     b.HasIndex("CitaId", "RepuestoId")
                         .IsUnique();
@@ -258,44 +293,47 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("ClienteId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("ClienteId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ClienteId"));
 
                     b.Property<bool>("Activo")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("CedulaIdentidad")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Correo")
                         .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("Direccion")
                         .HasMaxLength(300)
-                        .HasColumnType("varchar(300)");
+                        .HasColumnType("character varying(300)");
 
                     b.Property<DateTime>("FechaRegistro")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("NombreCompleto")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)");
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Telefono")
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                        .HasColumnType("character varying(20)");
 
                     b.Property<int>("TipoIdentificacion")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("ClienteId");
 
-                    b.HasIndex("CedulaIdentidad", "TipoIdentificacion")
+                    b.HasIndex("TallerId", "CedulaIdentidad", "TipoIdentificacion")
                         .IsUnique();
 
                     b.ToTable("Cliente");
@@ -305,35 +343,40 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("ComentarioId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("ComentarioId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ComentarioId"));
 
                     b.Property<string>("AutorNombre")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)");
+                        .HasColumnType("character varying(150)");
 
                     b.Property<int>("AutorTipo")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("ClienteId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("EditadoEn")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime>("FechaHora")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Texto")
                         .IsRequired()
                         .HasMaxLength(1000)
-                        .HasColumnType("varchar(1000)");
+                        .HasColumnType("character varying(1000)");
 
                     b.HasKey("ComentarioId");
 
                     b.HasIndex("ClienteId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("Comentario");
                 });
@@ -342,34 +385,39 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("InspeccionInteriorItemId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("InspeccionInteriorItemId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("InspeccionInteriorItemId"));
 
                     b.Property<string>("Clave")
                         .IsRequired()
                         .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
+                        .HasColumnType("character varying(50)");
 
                     b.Property<int>("Estado")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("Etiqueta")
                         .IsRequired()
                         .HasMaxLength(120)
-                        .HasColumnType("varchar(120)");
+                        .HasColumnType("character varying(120)");
 
                     b.Property<int>("InspeccionVehicularId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("Observacion")
                         .HasMaxLength(300)
-                        .HasColumnType("varchar(300)");
+                        .HasColumnType("character varying(300)");
 
                     b.Property<int>("Orden")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.HasKey("InspeccionInteriorItemId");
+
+                    b.HasIndex("TallerId");
 
                     b.HasIndex("InspeccionVehicularId", "Clave")
                         .IsUnique();
@@ -381,53 +429,58 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("InspeccionMarcaId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("InspeccionMarcaId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("InspeccionMarcaId"));
 
                     b.Property<string>("Categoria")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("CodigoMarca")
                         .IsRequired()
                         .HasMaxLength(40)
-                        .HasColumnType("varchar(40)");
+                        .HasColumnType("character varying(40)");
 
                     b.Property<DateTime>("CreadoEn")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int>("InspeccionVehicularId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("Observacion")
                         .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
+                        .HasColumnType("character varying(500)");
 
                     b.Property<int>("Orden")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("PosX")
                         .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
+                        .HasColumnType("numeric(5,2)");
 
                     b.Property<decimal>("PosY")
                         .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("Tamano")
                         .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
+                        .HasColumnType("numeric(5,2)");
 
                     b.Property<string>("Vista")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("varchar(30)");
+                        .HasColumnType("character varying(30)");
 
                     b.HasKey("InspeccionMarcaId");
 
                     b.HasIndex("InspeccionVehicularId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("InspeccionMarcas");
                 });
@@ -436,42 +489,47 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("InspeccionVehicularId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("InspeccionVehicularId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("InspeccionVehicularId"));
 
                     b.Property<string>("AsesorNombre")
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)");
+                        .HasColumnType("character varying(150)");
 
                     b.Property<int>("CitaId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("FechaActualizacion")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime>("FechaCreacion")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<int?>("Kilometraje")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("NivelCombustiblePorcentaje")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("ObservacionesGenerales")
                         .HasMaxLength(1000)
-                        .HasColumnType("varchar(1000)");
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("TipoCarroceria")
                         .IsRequired()
                         .HasMaxLength(30)
-                        .HasColumnType("varchar(30)");
+                        .HasColumnType("character varying(30)");
 
                     b.HasKey("InspeccionVehicularId");
 
                     b.HasIndex("CitaId")
                         .IsUnique();
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("InspeccionesVehiculares");
                 });
@@ -480,48 +538,53 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("MecanicoId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("MecanicoId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("MecanicoId"));
 
                     b.Property<bool>("Activo")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Cedula")
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("character varying(200)");
 
                     b.Property<int>("EspecialidadId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("HashPassword")
                         .IsRequired()
-                        .HasColumnType("longtext");
+                        .HasColumnType("text");
 
                     b.Property<string>("MotivoDesactivacion")
                         .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)");
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Telefono")
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                        .HasColumnType("character varying(20)");
 
                     b.Property<int>("TipoIdentificacion")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("MecanicoId");
 
                     b.HasIndex("EspecialidadId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("Mecanico");
                 });
@@ -530,36 +593,41 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("NotificacionLogId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("NotificacionLogId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("NotificacionLogId"));
 
                     b.Property<string>("Asunto")
                         .IsRequired()
                         .HasMaxLength(300)
-                        .HasColumnType("varchar(300)");
+                        .HasColumnType("character varying(300)");
 
                     b.Property<int>("CitaId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("DestinatarioCorreo")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("varchar(200)");
+                        .HasColumnType("character varying(200)");
 
                     b.Property<bool>("EnviadoExitosamente")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("FechaEnvio")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("MensajeBody")
                         .IsRequired()
-                        .HasColumnType("longtext");
+                        .HasColumnType("text");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.HasKey("NotificacionLogId");
 
                     b.HasIndex("CitaId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("NotificacionLog");
                 });
@@ -568,51 +636,54 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("RepuestoId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("RepuestoId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("RepuestoId"));
 
                     b.Property<bool>("Activo")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Codigo")
                         .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
+                        .HasColumnType("character varying(50)");
 
                     b.Property<decimal>("Costo")
                         .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasColumnType("numeric(10,2)");
 
                     b.Property<string>("Descripcion")
                         .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
+                        .HasColumnType("character varying(500)");
 
                     b.Property<DateTime?>("FechaActualizacion")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime>("FechaCreacion")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)");
+                        .HasColumnType("character varying(150)");
 
                     b.Property<decimal>("PrecioVenta")
                         .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
+                        .HasColumnType("numeric(10,2)");
 
                     b.Property<int>("Stock")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("StockMinimo")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.HasKey("RepuestoId");
 
                     b.HasIndex("Activo");
 
-                    b.HasIndex("Codigo")
+                    b.HasIndex("TallerId", "Codigo")
                         .IsUnique();
 
                     b.ToTable("Repuesto");
@@ -622,89 +693,193 @@ namespace Mecano.Data.Migrations
                 {
                     b.Property<int>("ServicioId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("ServicioId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ServicioId"));
 
                     b.Property<bool>("Activo")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<int?>("CategoriaId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("Descripcion")
                         .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
+                        .HasColumnType("character varying(500)");
 
                     b.Property<int>("DuracionMinutos")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("varchar(150)");
+                        .HasColumnType("character varying(150)");
 
                     b.Property<decimal>("Precio")
-                        .HasColumnType("decimal(10,2)");
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.HasKey("ServicioId");
 
                     b.HasIndex("CategoriaId");
 
+                    b.HasIndex("TallerId");
+
                     b.ToTable("Servicio");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Sucursal", b =>
+                {
+                    b.Property<int>("SucursalId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("SucursalId"));
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Direccion")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("EsPrincipal")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("SucursalId");
+
+                    b.HasIndex("TallerId", "Activa");
+
+                    b.ToTable("Sucursales");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Taller", b =>
+                {
+                    b.Property<int>("TallerId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("TallerId"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("ZonaHoraria")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("TallerId");
+
+                    b.ToTable("Talleres");
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Vehiculo", b =>
                 {
                     b.Property<int>("VehiculoId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("VehiculoId"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("VehiculoId"));
 
                     b.Property<bool>("Activo")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<int>("Anio")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int?>("ClienteId")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("Color")
                         .HasMaxLength(50)
-                        .HasColumnType("varchar(50)");
+                        .HasColumnType("character varying(50)");
 
                     b.Property<int?>("Kilometraje")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("Marca")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("Modelo")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("varchar(100)");
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("Notas")
                         .HasMaxLength(500)
-                        .HasColumnType("varchar(500)");
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Placa")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("varchar(20)");
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
 
                     b.HasKey("VehiculoId");
 
                     b.HasIndex("ClienteId");
 
-                    b.HasIndex("Placa")
+                    b.HasIndex("TallerId", "Placa")
                         .IsUnique();
 
                     b.ToTable("Vehiculo");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Administrador", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", "Taller")
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Taller");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.AuditoriaLog", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Categoria", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Cita", b =>
@@ -721,6 +896,18 @@ namespace Mecano.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Mecano.Entidad.Clases.Sucursal", "Sucursal")
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Mecano.Entidad.Clases.Vehiculo", "Vehiculo")
                         .WithMany("Citas")
                         .HasForeignKey("VehiculoId")
@@ -730,6 +917,8 @@ namespace Mecano.Data.Migrations
                     b.Navigation("Cliente");
 
                     b.Navigation("Servicio");
+
+                    b.Navigation("Sucursal");
 
                     b.Navigation("Vehiculo");
                 });
@@ -745,6 +934,12 @@ namespace Mecano.Data.Migrations
                     b.HasOne("Mecano.Entidad.Clases.Mecanico", "Mecanico")
                         .WithMany("CitaMecanicos")
                         .HasForeignKey("MecanicoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -767,9 +962,24 @@ namespace Mecano.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Cita");
 
                     b.Navigation("Repuesto");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Cliente", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Comentario", b =>
@@ -778,6 +988,12 @@ namespace Mecano.Data.Migrations
                         .WithMany("Comentarios")
                         .HasForeignKey("ClienteId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Cliente");
@@ -791,6 +1007,12 @@ namespace Mecano.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("InspeccionVehicular");
                 });
 
@@ -800,6 +1022,12 @@ namespace Mecano.Data.Migrations
                         .WithMany("Marcas")
                         .HasForeignKey("InspeccionVehicularId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("InspeccionVehicular");
@@ -813,6 +1041,12 @@ namespace Mecano.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Cita");
                 });
 
@@ -821,6 +1055,12 @@ namespace Mecano.Data.Migrations
                     b.HasOne("Mecano.Entidad.Clases.Categoria", "Especialidad")
                         .WithMany("Mecanicos")
                         .HasForeignKey("EspecialidadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -835,7 +1075,22 @@ namespace Mecano.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Cita");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Repuesto", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Servicio", b =>
@@ -845,7 +1100,24 @@ namespace Mecano.Data.Migrations
                         .HasForeignKey("CategoriaId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Categoria");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Sucursal", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", "Taller")
+                        .WithMany("Sucursales")
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Taller");
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Vehiculo", b =>
@@ -854,6 +1126,12 @@ namespace Mecano.Data.Migrations
                         .WithMany("Vehiculos")
                         .HasForeignKey("ClienteId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Cliente");
                 });
@@ -905,6 +1183,11 @@ namespace Mecano.Data.Migrations
             modelBuilder.Entity("Mecano.Entidad.Clases.Servicio", b =>
                 {
                     b.Navigation("Citas");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Taller", b =>
+                {
+                    b.Navigation("Sucursales");
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Vehiculo", b =>

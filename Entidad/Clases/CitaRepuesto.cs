@@ -12,6 +12,8 @@ namespace Mecano.Entidad.Clases
     {
         public int CitaRepuestoId { get; set; }
 
+        public int TallerId { get; set; }
+
         public int CitaId { get; set; }
         public Cita Cita { get; set; } = null!;
 
@@ -21,11 +23,11 @@ namespace Mecano.Entidad.Clases
         public int Cantidad { get; set; }
 
         /// <summary>Precio de venta unitario congelado al agregar la línea.</summary>
-        [Column(TypeName = "decimal(10,2)")]
+        [Column(TypeName = "numeric(10,2)")]
         public decimal PrecioUnitario { get; set; }
 
         /// <summary>Costo unitario congelado al agregar la línea.</summary>
-        [Column(TypeName = "decimal(10,2)")]
+        [Column(TypeName = "numeric(10,2)")]
         public decimal CostoUnitario { get; set; }
 
         /// <summary>

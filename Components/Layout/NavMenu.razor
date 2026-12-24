@@ -69,13 +69,26 @@
                     <i class="bi bi-tools" aria-hidden="true"></i> Mecánicos
                 </NavLink>
             </div>
-            <AuthorizeView Policy="AdminGlobal">
-                <Authorized Context="adminGlobalContext">
+            <AuthorizeView Roles="@Mecano.Entidad.Constantes.Roles.Dueno">
+                <Authorized Context="duenoContext">
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="sucursales">
+                            <i class="bi bi-shop" aria-hidden="true"></i> Sucursales
+                        </NavLink>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+            <AuthorizeView Policy="GestionAdmins">
+                <Authorized Context="gestionAdminsContext">
                     <div class="nav-item px-3">
                         <NavLink class="nav-link" href="administradores">
                             <i class="bi bi-shield-lock" aria-hidden="true"></i> Administradores
                         </NavLink>
                     </div>
+                </Authorized>
+            </AuthorizeView>
+            <AuthorizeView Roles="@Mecano.Entidad.Constantes.Roles.Dueno">
+                <Authorized Context="auditoriaContext">
                     <div class="nav-item px-3">
                         <NavLink class="nav-link" href="auditoria">
                             <i class="bi bi-clock-history" aria-hidden="true"></i> Auditoría

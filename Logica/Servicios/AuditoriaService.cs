@@ -16,21 +16,24 @@ namespace Mecano.Logica.Servicios
 {
     public class AuditoriaService : IAuditoriaService
     {
-        private readonly IDbContextFactory<MySQLDBContext> _factory;
+        private readonly IDbContextFactory<MecanoDBContext> _factory;
         private readonly AuthenticationStateProvider _authStateProvider;
         private readonly ILogger<AuditoriaService> _logger;
         private readonly IReloj _reloj;
+        private readonly ITallerContext? _tallerContext;
 
         public AuditoriaService(
-            IDbContextFactory<MySQLDBContext> factory,
+            IDbContextFactory<MecanoDBContext> factory,
             AuthenticationStateProvider authStateProvider,
             ILogger<AuditoriaService> logger,
-            IReloj reloj)
+            IReloj reloj,
+            ITallerContext? tallerContext = null)
         {
             _factory = factory;
             _authStateProvider = authStateProvider;
             _logger = logger;
             _reloj = reloj;
+            _tallerContext = tallerContext;
         }
 
         /// <summary>
@@ -71,7 +74,7 @@ namespace Mecano.Logica.Servicios
         /// su rastro de auditoría comparten la misma transacción.
         /// </summary>
         public async Task AgregarEnContextoAsync(
-            MySQLDBContext context,
+            MecanoDBContext context,
             string tipoAccion,
             string entidadAfectada,
             string? entidadId,
@@ -88,6 +91,7 @@ namespace Mecano.Logica.Servicios
             context.AuditoriaLogs.Add(new AuditoriaLog
             {
                 FechaHora       = _reloj.Ahora,
+                TallerId        = _tallerContext?.TallerId,
                 TipoAccion      = tipoAccion,
                 UsuarioId       = usuarioId,
                 UsuarioNombre   = usuarioNombre,
@@ -161,15 +165,17 @@ namespace Mecano.Logica.Servicios
             if (!string.IsNullOrWhiteSpace(filtro.TipoAccion))
             {
                 var tipo = filtro.TipoAccion.Trim();
-                query = query.Where(l => l.TipoAccion.Contains(tipo));
+                var tipoNormalizado = tipo.ToLower();
+                query = query.Where(l => l.TipoAccion.ToLower().Contains(tipoNormalizado));
             }
 
             if (!string.IsNullOrWhiteSpace(filtro.UsuarioNombre))
             {
                 var nombre = filtro.UsuarioNombre.Trim();
+                var nombreNormalizado = nombre.ToLower();
                 query = query.Where(l =>
-                    (l.UsuarioNombre != null && l.UsuarioNombre.Contains(nombre))
-                    || (l.UsuarioRol != null && l.UsuarioRol.Contains(nombre)));
+                    (l.UsuarioNombre != null && l.UsuarioNombre.ToLower().Contains(nombreNormalizado))
+                    || (l.UsuarioRol != null && l.UsuarioRol.ToLower().Contains(nombreNormalizado)));
             }
 
             var total = await query.CountAsync();
@@ -195,18 +201,33 @@ namespace Mecano.Logica.Servicios
         }
 
         /// <summary>
-        /// Devuelve el <c>CorreoNotificaciones</c> del Administrador Global, o <c>null</c>
-        /// si no está configurado. Lo usa la página /auditoria para construir el mailto:.
+        /// Devuelve el <c>CorreoNotificaciones</c> del dueño del taller actual (o del
+        /// Administrador Global si no hay taller en contexto), o <c>null</c> si no está
+        /// configurado. Lo usa la página /auditoria para construir el mailto:.
         /// </summary>
         public async Task<string?> ObtenerCorreoOwnerAsync()
         {
             await using var context = await _factory.CreateDbContextAsync();
 
-            var correo = await context.Administradors
-                .AsNoTracking()
-                .Where(a => a.EsAdminGlobal && !string.IsNullOrWhiteSpace(a.CorreoNotificaciones))
-                .Select(a => a.CorreoNotificaciones)
-                .FirstOrDefaultAsync();
+            string? correo;
+            if (_tallerContext?.TallerId is int tallerId)
+            {
+                correo = await context.Administradors
+                    .AsNoTracking()
+                    .Where(a => a.TallerId == tallerId
+                        && a.EsDueno
+                        && !string.IsNullOrWhiteSpace(a.CorreoNotificaciones))
+                    .Select(a => a.CorreoNotificaciones)
+                    .FirstOrDefaultAsync();
+            }
+            else
+            {
+                correo = await context.Administradors
+                    .AsNoTracking()
+                    .Where(a => a.EsAdminGlobal && !string.IsNullOrWhiteSpace(a.CorreoNotificaciones))
+                    .Select(a => a.CorreoNotificaciones)
+                    .FirstOrDefaultAsync();
+            }
 
             return string.IsNullOrWhiteSpace(correo) ? null : correo.Trim();
         }

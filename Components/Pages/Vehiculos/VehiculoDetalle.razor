@@ -1,6 +1,6 @@
 @page "/vehiculos/{Id:int}"
 @rendermode InteractiveServer
-@attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Administrador)]
+@attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Gestion)]
 @using System.Globalization
 @using Mecano.Entidad.Utilidades
 @inject IVehiculoService VehiculoService

@@ -30,5 +30,8 @@ namespace Mecano.Entidad.Clases
 
         [MaxLength(2000)]
         public string? Detalles { get; set; }
+
+        /// <summary>Taller al que pertenece el evento. Null en acciones del administrador global.</summary>
+        public int? TallerId { get; set; }
     }
 }

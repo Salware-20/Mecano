@@ -21,19 +21,26 @@ namespace Mecano.Logica.Servicios;
 /// </summary>
 public class AdministradorService : IAdministradorService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<AdministradorService> _logger;
     private readonly IAuditoriaService _auditoria;
+    private readonly ITallerContext? _tallerContext;
 
     public AdministradorService(
-        IDbContextFactory<MySQLDBContext> factory,
+        IDbContextFactory<MecanoDBContext> factory,
         ILogger<AdministradorService> logger,
-        IAuditoriaService auditoria)
+        IAuditoriaService auditoria,
+        ITallerContext? tallerContext = null)
     {
         _factory   = factory;
         _logger    = logger;
         _auditoria = auditoria;
+        _tallerContext = tallerContext;
     }
+
+    private int TallerRequerido =>
+        _tallerContext?.TallerId
+        ?? throw new InvalidOperationException("La operación requiere una sesión de taller.");
 
     /// <summary>
     /// Normaliza y valida el teléfono del administrador con el mismo invariante
@@ -74,7 +81,8 @@ public class AdministradorService : IAdministradorService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var admin = await context.Administradors.FindAsync(adminId);
+        var admin = await context.Administradors
+            .FirstOrDefaultAsync(a => a.AdministradorId == adminId);
         if (admin is null) return false;
 
         var nombre = dto.Nombre.Trim();
@@ -88,7 +96,7 @@ public class AdministradorService : IAdministradorService
         if (correo is not null)
         {
             var correoNormalizado = correo.ToLowerInvariant();
-            bool duplicado = await context.Administradors.AnyAsync(a =>
+            bool duplicado = await context.Administradors.IgnoreQueryFilters().AnyAsync(a =>
                 a.AdministradorId != adminId &&
                 a.CorreoNotificaciones != null &&
                 a.CorreoNotificaciones.ToLower() == correoNormalizado);
@@ -111,7 +119,8 @@ public class AdministradorService : IAdministradorService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var admin = await context.Administradors.FindAsync(adminId);
+        var admin = await context.Administradors
+            .FirstOrDefaultAsync(a => a.AdministradorId == adminId);
         if (admin is null) return false;
 
         if (string.IsNullOrWhiteSpace(dto.NuevaPassword))
@@ -151,6 +160,7 @@ public class AdministradorService : IAdministradorService
 
         return await query
             .OrderByDescending(a => a.EsAdminGlobal)
+            .ThenByDescending(a => a.EsDueno)
             .ThenBy(a => a.Nombre)
             .Select(a => new AdministradorListaDTO
             {
@@ -161,7 +171,10 @@ public class AdministradorService : IAdministradorService
                 TipoIdentificacion = a.TipoIdentificacion,
                 Telefono = a.Telefono,
                 Activo = a.Activo,
-                EsAdminGlobal = a.EsAdminGlobal
+                EsAdminGlobal = a.EsAdminGlobal,
+                EsDueno = a.EsDueno,
+                TallerId = a.TallerId,
+                TallerNombre = a.Taller != null ? a.Taller.Nombre : null
             })
             .ToListAsync();
     }
@@ -182,7 +195,10 @@ public class AdministradorService : IAdministradorService
                 TipoIdentificacion = a.TipoIdentificacion,
                 Telefono = a.Telefono,
                 Activo = a.Activo,
-                EsAdminGlobal = a.EsAdminGlobal
+                EsAdminGlobal = a.EsAdminGlobal,
+                EsDueno = a.EsDueno,
+                TallerId = a.TallerId,
+                TallerNombre = a.Taller != null ? a.Taller.Nombre : null
             })
             .FirstOrDefaultAsync();
     }
@@ -202,16 +218,19 @@ public class AdministradorService : IAdministradorService
         var cedula = Formatos.NormalizarIdentificacion(dto.Cedula, dto.TipoIdentificacion);
         var telefono = NormalizarTelefono(dto.Telefono);
 
+        var tallerId = TallerRequerido;
+
         await using var context = await _factory.CreateDbContextAsync();
 
         var email = CorreoCorporativo.Componer(alias);
-        bool existeEmail = await context.Administradors.AnyAsync(a => a.Email.ToLower() == email)
-            || await context.Mecanico.AnyAsync(m => m.Email.ToLower() == email);
+        bool existeEmail = await context.Administradors.IgnoreQueryFilters().AnyAsync(a => a.Email.ToLower() == email)
+            || await context.Mecanico.IgnoreQueryFilters().AnyAsync(m => m.Email.ToLower() == email);
         if (existeEmail)
             throw new InvalidOperationException("Ya existe un usuario con ese correo electrónico.");
 
         var admin = new Administrador
         {
+            TallerId = tallerId,
             Nombre = dto.Nombre.Trim(),
             Email = email,
             Cedula = cedula,
@@ -221,7 +240,8 @@ public class AdministradorService : IAdministradorService
             CorreoNotificaciones = null,
             HashPassword = PasswordHasher.Hash(dto.Password),
             Activo = true,
-            EsAdminGlobal = false
+            EsAdminGlobal = false,
+            EsDueno = false
         };
 
         context.Administradors.Add(admin);
@@ -235,7 +255,8 @@ public class AdministradorService : IAdministradorService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var admin = await context.Administradors.FindAsync(dto.AdministradorId);
+        var admin = await context.Administradors
+            .FirstOrDefaultAsync(a => a.AdministradorId == dto.AdministradorId);
         if (admin is null) return false;
 
         var nombre = dto.Nombre.Trim();
@@ -257,10 +278,13 @@ public class AdministradorService : IAdministradorService
         if (adminId == solicitanteId)
             throw new InvalidOperationException("No puede desactivar su propia cuenta.");
 
-        var admin = await context.Administradors.FindAsync(adminId);
+        var admin = await context.Administradors
+            .FirstOrDefaultAsync(a => a.AdministradorId == adminId);
         if (admin is null) return false;
         if (admin.EsAdminGlobal)
             throw new InvalidOperationException("No se puede desactivar al administrador global.");
+        if (admin.EsDueno)
+            throw new InvalidOperationException("No se puede desactivar al dueño del taller.");
 
         admin.Activo = false;
         await context.SaveChangesAsync();
@@ -273,8 +297,12 @@ public class AdministradorService : IAdministradorService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var admin = await context.Administradors.FindAsync(adminId);
+        var admin = await context.Administradors
+            .FirstOrDefaultAsync(a => a.AdministradorId == adminId);
         if (admin is null) return false;
+
+        if (admin.EsDueno)
+            throw new InvalidOperationException("No se puede cambiar el estado del dueño del taller.");
 
         admin.Activo = true;
         await context.SaveChangesAsync();
@@ -288,9 +316,9 @@ public class AdministradorService : IAdministradorService
         await using var context = await _factory.CreateDbContextAsync();
         var cleanEmail = email.Trim().ToLowerInvariant();
 
-        bool existe = await context.Administradors.AnyAsync(a =>
+        bool existe = await context.Administradors.IgnoreQueryFilters().AnyAsync(a =>
             a.Email.ToLower() == cleanEmail && (!excluirId.HasValue || a.AdministradorId != excluirId.Value))
-            || await context.Mecanico.AnyAsync(m => m.Email.ToLower() == cleanEmail);
+            || await context.Mecanico.IgnoreQueryFilters().AnyAsync(m => m.Email.ToLower() == cleanEmail);
 
         return existe;
     }
@@ -299,16 +327,8 @@ public class AdministradorService : IAdministradorService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var idStr = id.ToString();
-        bool tieneAuditorias = await context.AuditoriaLogs.AnyAsync(a =>
-            a.UsuarioId == idStr || (a.EntidadAfectada == "Administrador" && a.EntidadId == idStr));
-
-        if (tieneAuditorias)
-        {
-            throw new InvalidOperationException("No se puede eliminar: tiene auditorías registradas");
-        }
-
-        var admin = await context.Administradors.FindAsync(id);
+        var admin = await context.Administradors
+            .FirstOrDefaultAsync(a => a.AdministradorId == id);
         if (admin is null)
         {
             throw new InvalidOperationException("El administrador no existe.");
@@ -317,6 +337,20 @@ public class AdministradorService : IAdministradorService
         if (admin.EsAdminGlobal)
         {
             throw new InvalidOperationException("No se puede eliminar al administrador global.");
+        }
+
+        if (admin.EsDueno)
+        {
+            throw new InvalidOperationException("No se puede eliminar al dueño del taller.");
+        }
+
+        var idStr = id.ToString();
+        bool tieneAuditorias = await context.AuditoriaLogs.IgnoreQueryFilters().AnyAsync(a =>
+            a.UsuarioId == idStr || (a.EntidadAfectada == "Administrador" && a.EntidadId == idStr));
+
+        if (tieneAuditorias)
+        {
+            throw new InvalidOperationException("No se puede eliminar: tiene auditorías registradas");
         }
 
         context.Administradors.Remove(admin);

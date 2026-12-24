@@ -1,6 +1,6 @@
 @page "/administradores"
 @rendermode InteractiveServer
-@attribute [Authorize(Policy = "AdminGlobal")]
+@attribute [Authorize(Policy = "GestionAdmins")]
 @using Mecano.Entidad.Constantes
 @using Mecano.Entidad.DTOs.Administrador
 @using Mecano.Entidad.Utilidades
@@ -47,11 +47,14 @@
                     <option value="inactivos">Inactivos</option>
                 </select>
             </div>
-            <div class="col-md-3 text-md-end">
-                <button class="btn btn-primary w-100" @onclick="AbrirCrear">
-                    <i class="bi bi-plus-circle"></i> Nuevo administrador
-                </button>
-            </div>
+            @if (puedeCrearAdmin)
+            {
+                <div class="col-md-3 text-md-end">
+                    <button class="btn btn-primary w-100" @onclick="AbrirCrear">
+                        <i class="bi bi-plus-circle"></i> Nuevo administrador
+                    </button>
+                </div>
+            }
         </div>
     </div>
 
@@ -102,9 +105,13 @@
                                 </td>
                                 <td>@(string.IsNullOrWhiteSpace(admin.Telefono) ? "—" : admin.Telefono)</td>
                                 <td class="text-center">
-                                    @if (admin.EsAdminGlobal)
+                                    @if (admin.EsDueno)
                                     {
                                         <span class="badge bg-warning text-dark">Dueño</span>
+                                    }
+                                    else if (admin.EsAdminGlobal)
+                                    {
+                                        <span class="badge bg-dark">Admin Global</span>
                                     }
                                     else
                                     {
@@ -125,7 +132,7 @@
                                     <button class="btn btn-sm btn-outline-primary me-1" title="Editar" @onclick="() => AbrirEditar(admin)" disabled="@guardando">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    @if (!admin.EsAdminGlobal && admin.AdministradorId != adminActualId)
+                                    @if (!admin.EsAdminGlobal && !admin.EsDueno && admin.AdministradorId != adminActualId)
                                     {
                                         @if (admin.Activo)
                                         {

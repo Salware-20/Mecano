@@ -11,13 +11,13 @@ namespace Mecano.Logica.Servicios;
 
 public class VehiculoService : IVehiculoService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<VehiculoService> _logger;
     private readonly IAuditoriaService _auditoria;
     private readonly IReloj _reloj;
 
     public VehiculoService(
-        IDbContextFactory<MySQLDBContext> factory,
+        IDbContextFactory<MecanoDBContext> factory,
         ILogger<VehiculoService> logger,
         IAuditoriaService auditoria,
         IReloj reloj)
@@ -107,8 +107,8 @@ public class VehiculoService : IVehiculoService
         // guardado deben operar sobre la misma forma del valor que realmente se persiste.
         var (placa, anio) = NormalizarYValidar(dto.Placa, dto.Anio);
 
-        // El índice único es global (incluye vehículos desactivados), así que el
-        // chequeo también lo es: si no, el SaveChanges explotaría en DbUpdateException.
+        // El índice único de placa es por taller, así que la unicidad se valida dentro del
+        // taller actual (el filtro global ya limita la consulta). Incluye desactivados.
         if (await context.Vehiculo.AnyAsync(v => v.Placa == placa))
         {
             _logger.LogWarning("Placa duplicada al crear vehículo: {Placa}", placa);
@@ -116,8 +116,17 @@ public class VehiculoService : IVehiculoService
                 $"Ya existe un vehículo con la placa {Formatos.Placa(placa)}");
         }
 
+        var cliente = await context.Cliente
+            .AsNoTracking()
+            .Where(c => c.ClienteId == dto.ClienteId)
+            .Select(c => new { c.TallerId })
+            .FirstOrDefaultAsync();
+        if (cliente is null)
+            throw new InvalidOperationException("El cliente seleccionado no existe.");
+
         var nuevo = new Vehiculo
         {
+            TallerId = cliente.TallerId,
             ClienteId = dto.ClienteId,
             Placa = placa,
             Marca = dto.Marca.Trim(),
@@ -139,7 +148,8 @@ public class VehiculoService : IVehiculoService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var vehiculo = await context.Vehiculo.FindAsync(dto.Id);
+        var vehiculo = await context.Vehiculo
+            .FirstOrDefaultAsync(v => v.VehiculoId == dto.Id);
         if (vehiculo is null) return false;
 
         var (placa, anio) = NormalizarYValidar(dto.Placa, dto.Anio);
@@ -168,7 +178,8 @@ public class VehiculoService : IVehiculoService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var vehiculo = await context.Vehiculo.FindAsync(id);
+        var vehiculo = await context.Vehiculo
+            .FirstOrDefaultAsync(v => v.VehiculoId == id);
         if (vehiculo is null) return false;
 
         // Soft delete: el vehículo tiene citas con FK Restrict y es historial del
@@ -185,7 +196,8 @@ public class VehiculoService : IVehiculoService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var vehiculo = await context.Vehiculo.FindAsync(vehiculoId);
+        var vehiculo = await context.Vehiculo
+            .FirstOrDefaultAsync(v => v.VehiculoId == vehiculoId);
         if (vehiculo is null) return false;
 
         // Mismo propietario: no-op con mensaje claro (evita duplicar lógica cliente-side)
@@ -195,7 +207,8 @@ public class VehiculoService : IVehiculoService
         }
 
         // Cliente destino debe existir y estar activo
-        var destino = await context.Cliente.FindAsync(nuevoClienteId);
+        var destino = await context.Cliente
+            .FirstOrDefaultAsync(c => c.ClienteId == nuevoClienteId);
         if (destino is null || !destino.Activo)
         {
             throw new InvalidOperationException("El cliente destino no está activo.");

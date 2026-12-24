@@ -13,14 +13,23 @@ namespace Mecano.Logica.Servicios;
 
 public class MecanicoService : IMecanicoService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<MecanicoService> _logger;
+    private readonly ITallerContext? _tallerContext;
 
-    public MecanicoService(IDbContextFactory<MySQLDBContext> factory, ILogger<MecanicoService> logger)
+    public MecanicoService(
+        IDbContextFactory<MecanoDBContext> factory,
+        ILogger<MecanicoService> logger,
+        ITallerContext? tallerContext = null)
     {
         _factory = factory;
         _logger = logger;
+        _tallerContext = tallerContext;
     }
+
+    private int TallerRequerido =>
+        _tallerContext?.TallerId
+        ?? throw new InvalidOperationException("La operación requiere una sesión de taller.");
 
     /// <summary>
     /// Normaliza y valida el teléfono del mecánico con la misma regla que
@@ -142,6 +151,7 @@ public class MecanicoService : IMecanicoService
     public async Task<int> CrearAsync(CrearMecanicoDTO dto)
     {
         await using var context = await _factory.CreateDbContextAsync();
+        var tallerId = TallerRequerido;
 
         var nombre = dto.Nombre.Trim();
         var alias = CorreoCorporativo.NormalizarYValidarAlias(dto.AliasCorreo);
@@ -180,6 +190,7 @@ public class MecanicoService : IMecanicoService
 
         var mecanico = new Mecanico
         {
+            TallerId           = tallerId,
             Nombre             = nombre,
             Email              = email,
             Cedula             = cedula,
@@ -201,7 +212,8 @@ public class MecanicoService : IMecanicoService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var mecanico = await context.Mecanico.FindAsync(dto.Id);
+        var mecanico = await context.Mecanico
+            .FirstOrDefaultAsync(m => m.MecanicoId == dto.Id);
         if (mecanico is null) return false;
 
         var nombre = dto.Nombre.Trim();
@@ -260,7 +272,8 @@ public class MecanicoService : IMecanicoService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var mecanico = await context.Mecanico.FindAsync(id);
+        var mecanico = await context.Mecanico
+            .FirstOrDefaultAsync(m => m.MecanicoId == id);
         if (mecanico is null) return false;
 
         if (string.IsNullOrWhiteSpace(motivoDesactivacion))
@@ -276,7 +289,8 @@ public class MecanicoService : IMecanicoService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var mecanico = await context.Mecanico.FindAsync(id);
+        var mecanico = await context.Mecanico
+            .FirstOrDefaultAsync(m => m.MecanicoId == id);
         if (mecanico is null) return false;
 
         mecanico.Activo = true;
@@ -294,14 +308,16 @@ public class MecanicoService : IMecanicoService
 
         // Los emails de Administrador pueden no estar en minúsculas (RegisterAdminAsync
         // guarda email.Trim() sin ToLower), por lo que se normaliza en la consulta.
-        // La colación utf8mb4_0900_ai_ci de MySQL hace la comparación insensible al caso,
-        // pero normalizamos explícitamente para coherencia con el valor ya normalizado.
-        if (await context.Administradors.AnyAsync(a => a.Email.ToLower() == normalized))
+        // PostgreSQL no tiene colación case-insensitive por defecto, así que normalizamos
+        // explícitamente para coherencia con el valor ya normalizado.
+        // El correo de acceso es único globalmente (se usa para iniciar sesión), por
+        // eso se comprueba en todos los talleres sin aplicar el filtro de tenant.
+        if (await context.Administradors.IgnoreQueryFilters().AnyAsync(a => a.Email.ToLower() == normalized))
             return true;
 
         // Los emails de Mecánico siempre se almacenan en minúsculas (invariante de este servicio),
         // por lo que la comparación directa es suficiente y evita la función por fila.
-        return await context.Mecanico.AnyAsync(m =>
+        return await context.Mecanico.IgnoreQueryFilters().AnyAsync(m =>
             m.Email == normalized &&
             (excluirId == null || m.MecanicoId != excluirId));
     }
@@ -311,7 +327,8 @@ public class MecanicoService : IMecanicoService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var mecanico = await context.Mecanico.FindAsync(mecanicoId);
+        var mecanico = await context.Mecanico
+            .FirstOrDefaultAsync(m => m.MecanicoId == mecanicoId);
         if (mecanico is null) return false;
 
         if (string.IsNullOrWhiteSpace(dto.NuevaPassword))

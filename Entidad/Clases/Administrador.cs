@@ -41,5 +41,12 @@ namespace Mecano.Entidad.Clases
 
         public bool Activo { get; set; } = true;
         public bool EsAdminGlobal { get; set; }
+
+        /// <summary>True cuando la cuenta es el dueño del taller (rol Dueño).</summary>
+        public bool EsDueno { get; set; }
+
+        /// <summary>Taller al que pertenece. Null solo para el administrador global.</summary>
+        public int? TallerId { get; set; }
+        public Taller? Taller { get; set; }
     }
 }

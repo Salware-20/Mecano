@@ -10,6 +10,8 @@ namespace Mecano.Entidad.Clases
     {
         public int MecanicoId { get; set; }
 
+        public int TallerId { get; set; }
+
         [MaxLength(20)]
         public string? Cedula { get; set; }
 

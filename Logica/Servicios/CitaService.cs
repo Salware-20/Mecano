@@ -5,6 +5,7 @@ using System.Linq.Expressions;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Mecano.Data;
 using Mecano.Entidad.Clases;
 using Mecano.Entidad.DTOs;
@@ -18,13 +19,13 @@ namespace Mecano.Logica.Servicios;
 
 public class CitaService : ICitaService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<CitaService> _logger;
     private readonly IAuditoriaService _auditoria;
     private readonly IReloj _reloj;
 
     public CitaService(
-        IDbContextFactory<MySQLDBContext> factory,
+        IDbContextFactory<MecanoDBContext> factory,
         ILogger<CitaService> logger,
         IAuditoriaService auditoria,
         IReloj reloj)
@@ -59,6 +60,32 @@ public class CitaService : ICitaService
             }
         }
 
+        // El cliente y el vehículo deben existir en el taller y estar relacionados.
+        var cliente = await context.Cliente.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.ClienteId == dto.ClienteId);
+        if (cliente is null)
+        {
+            throw new InvalidOperationException($"Cliente con ID {dto.ClienteId} no existe.");
+        }
+
+        var tallerId = cliente.TallerId;
+
+        if (dto.VehiculoId is null)
+        {
+            throw new InvalidOperationException("Seleccione un vehículo para la cita.");
+        }
+
+        var vehiculo = await context.Vehiculo.AsNoTracking()
+            .FirstOrDefaultAsync(v => v.VehiculoId == dto.VehiculoId.Value);
+        if (vehiculo is null || vehiculo.ClienteId != cliente.ClienteId)
+        {
+            throw new InvalidOperationException("El vehículo seleccionado no pertenece al cliente de la cita.");
+        }
+        if (vehiculo.TallerId != tallerId)
+        {
+            throw new InvalidOperationException("El vehículo seleccionado no pertenece al taller del cliente.");
+        }
+
         // Una cita solo admite mecánicos de una misma especialidad (defensa en profundidad:
         // la UI agrupa por especialidad, pero el servicio es la última barrera ante
         // llamadas directas o datos manipulados).
@@ -67,10 +94,20 @@ public class CitaService : ICitaService
             throw new InvalidOperationException("Todos los mecánicos de una cita deben pertenecer a la misma especialidad.");
         }
 
-        var servicio = await context.Servicio.FindAsync(dto.ServicioId);
+        if (mecanicos.Values.Any(m => m.TallerId != tallerId))
+        {
+            throw new InvalidOperationException("Los mecánicos seleccionados no pertenecen al taller del cliente.");
+        }
+
+        var servicio = await context.Servicio
+            .FirstOrDefaultAsync(s => s.ServicioId == dto.ServicioId);
         if (servicio == null)
         {
             throw new InvalidOperationException($"Servicio con ID {dto.ServicioId} no existe.");
+        }
+        if (servicio.TallerId != tallerId)
+        {
+            throw new InvalidOperationException("El servicio seleccionado no pertenece al taller del cliente.");
         }
 
         // Un servicio desactivado no se puede agendar (defensa en profundidad: la UI
@@ -112,11 +149,45 @@ public class CitaService : ICitaService
             throw new InvalidOperationException("La cita terminaría después del horario de atención (6:00 p. m.).");
         }
 
-        // El vehículo ya no puede crearse al vuelo al agendar: debe existir y pertenecer
-        // al cliente (la UI lo exige). Se valida aquí como defensa en profundidad.
-        if (dto.VehiculoId is null)
+        // El vehículo ya fue validado arriba. Resolvemos la sucursal: si se indicó,
+        // debe existir en el taller y estar activa; si no, se usa la principal activa
+        // o, si el taller aún no tiene sucursales registradas, se crea la principal implícita.
+        Sucursal? sucursal;
+        if (dto.SucursalId is int sucursalId && sucursalId > 0)
         {
-            throw new InvalidOperationException("Seleccione un vehículo para la cita.");
+            sucursal = await context.Sucursales
+                .FirstOrDefaultAsync(s => s.SucursalId == sucursalId && s.TallerId == tallerId);
+            if (sucursal is null)
+                throw new InvalidOperationException($"Sucursal con ID {sucursalId} no existe.");
+            if (!sucursal.Activa)
+                throw new InvalidOperationException("La sucursal seleccionada está cerrada. Elija una sucursal activa.");
+        }
+        else
+        {
+            var sucursales = await context.Sucursales
+                .Where(s => s.TallerId == tallerId)
+                .ToListAsync();
+
+            if (sucursales.Count == 0)
+            {
+                sucursal = new Sucursal
+                {
+                    TallerId = tallerId,
+                    Nombre = "Sucursal Principal",
+                    EsPrincipal = true,
+                    Activa = true,
+                    FechaCreacion = _reloj.Ahora
+                };
+                context.Sucursales.Add(sucursal);
+                await context.SaveChangesAsync();
+            }
+            else
+            {
+                sucursal = sucursales.FirstOrDefault(s => s.EsPrincipal && s.Activa)
+                    ?? sucursales.FirstOrDefault(s => s.Activa);
+                if (sucursal is null)
+                    throw new InvalidOperationException("No hay sucursales activas para agendar citas.");
+            }
         }
 
         await using var transaction = await context.Database.BeginTransactionAsync();
@@ -145,6 +216,8 @@ public class CitaService : ICitaService
 
             var cita = new Cita
             {
+                TallerId = tallerId,
+                SucursalId = sucursal.SucursalId,
                 ClienteId = dto.ClienteId,
                 VehiculoId = vehiculoId,
                 ServicioId = dto.ServicioId,
@@ -157,7 +230,7 @@ public class CitaService : ICitaService
                 Estado = EstadoCita.Pendiente,
                 FechaCreacion = _reloj.Ahora,
                 CitaMecanicos = mecanicosIds
-                    .Select(id => new CitaMecanico { MecanicoId = id })
+                    .Select(id => new CitaMecanico { MecanicoId = id, TallerId = tallerId })
                     .ToList()
             };
 
@@ -237,6 +310,7 @@ public class CitaService : ICitaService
             .Include(c => c.Cliente)
             .Include(c => c.Vehiculo)
             .Include(c => c.Servicio)
+            .Include(c => c.Sucursal)
             .Include(c => c.CitaMecanicos)
                 .ThenInclude(cm => cm.Mecanico)
             .Include(c => c.Repuestos)
@@ -256,6 +330,8 @@ public class CitaService : ICitaService
         HoraInicio = c.HoraInicio,
         HoraFin = c.HoraFin,
         Estado = c.Estado,
+        SucursalId = c.SucursalId,
+        SucursalNombre = c.Sucursal != null ? c.Sucursal.Nombre : null,
         ClienteId = c.ClienteId,
         ClienteNombre = c.Cliente != null ? c.Cliente.NombreCompleto : null,
         ClienteActivo = c.Cliente != null && c.Cliente.Activo,
@@ -363,6 +439,10 @@ public class CitaService : ICitaService
                 FechaCreacion = c.FechaCreacion,
                 NotasAdmin = c.NotasAdmin,
 
+                SucursalId = c.SucursalId,
+                SucursalNombre = c.Sucursal != null ? c.Sucursal.Nombre : null,
+                SucursalActiva = c.Sucursal != null && c.Sucursal.Activa,
+
                 ClienteId = c.ClienteId,
                 ClienteNombre = c.Cliente != null ? c.Cliente.NombreCompleto : null,
                 ClienteActivo = c.Cliente != null && c.Cliente.Activo,
@@ -436,7 +516,8 @@ public class CitaService : ICitaService
         if (!cita.EstaActiva())
             throw new InvalidOperationException("No se puede editar una cita cancelada o finalizada.");
 
-        var servicio = await context.Servicio.FindAsync(dto.ServicioId);
+        var servicio = await context.Servicio
+            .FirstOrDefaultAsync(s => s.ServicioId == dto.ServicioId && s.TallerId == cita.TallerId);
         if (servicio is null)
             throw new InvalidOperationException($"Servicio con ID {dto.ServicioId} no existe.");
 
@@ -445,7 +526,8 @@ public class CitaService : ICitaService
         if (!servicio.Activo && servicio.ServicioId != cita.ServicioId)
             throw new InvalidOperationException("El servicio seleccionado no está activo.");
 
-        var vehiculo = await context.Vehiculo.FindAsync(dto.VehiculoId);
+        var vehiculo = await context.Vehiculo
+            .FirstOrDefaultAsync(v => v.VehiculoId == dto.VehiculoId && v.TallerId == cita.TallerId);
         if (vehiculo is null || vehiculo.ClienteId != cita.ClienteId)
             throw new InvalidOperationException("El vehículo seleccionado no pertenece al cliente de la cita.");
 
@@ -528,13 +610,16 @@ public class CitaService : ICitaService
         {
             if (!mecanicos.TryGetValue(id, out var mec) || !mec.Activo)
                 throw new InactiveMechanicException($"Mecánico con ID {id} no existe o está inactivo.");
+            if (mec.TallerId != cita.TallerId)
+                throw new InvalidOperationException("Los mecánicos seleccionados no pertenecen al taller de la cita.");
         }
 
         // La reprogramación también debe respetar la especialidad compartida.
         if (mecanicos.Values.Select(m => m.EspecialidadId).Distinct().Count() > 1)
             throw new InvalidOperationException("Todos los mecánicos de una cita deben pertenecer a la misma especialidad.");
 
-        var servicio = await context.Servicio.FindAsync(cita.ServicioId);
+        var servicio = await context.Servicio
+            .FirstOrDefaultAsync(s => s.ServicioId == cita.ServicioId);
         if (servicio is null)
             throw new InvalidOperationException($"Servicio con ID {cita.ServicioId} no existe.");
 
@@ -581,11 +666,12 @@ public class CitaService : ICitaService
         if (hayConflicto)
             throw new AppointmentOverlapException($"El mecánico {nomConflicto} ya tiene una cita asignada en ese horario.");
 
-        // La reprogramación reemplaza el conjunto de mecánicos asignados.
+        // La reprogramación reemplaza el conjunto de mecánicos asignados y conserva
+        // la sucursal original de la cita (no se reasigna).
         cita.CitaMecanicos.Clear();
         foreach (var id in mecanicosIds)
         {
-            cita.CitaMecanicos.Add(new CitaMecanico { CitaId = cita.CitaId, MecanicoId = id });
+            cita.CitaMecanicos.Add(new CitaMecanico { CitaId = cita.CitaId, MecanicoId = id, TallerId = cita.TallerId });
         }
 
         cita.Fecha = dto.Fecha;
@@ -708,7 +794,7 @@ public class CitaService : ICitaService
     /// la misma transacción que cambia el estado: si la cancelación falla, el stock
     /// también se revierte.
     /// </summary>
-    private static async Task DevolverStockRepuestosAsync(MySQLDBContext context, Cita cita)
+    private static async Task DevolverStockRepuestosAsync(MecanoDBContext context, Cita cita)
     {
         foreach (var grupo in cita.Repuestos.GroupBy(cr => cr.RepuestoId))
         {
@@ -769,6 +855,8 @@ public class CitaService : ICitaService
         HoraInicio = c.HoraInicio,
         HoraFin = c.HoraFin,
         Estado = c.Estado,
+        SucursalId = c.SucursalId,
+        SucursalNombre = c.Sucursal != null ? c.Sucursal.Nombre : null,
         ClienteId = c.ClienteId,
         ClienteNombre = c.Cliente != null ? c.Cliente.NombreCompleto : null,
         ClienteActivo = c.Cliente != null && c.Cliente.Activo,
@@ -831,6 +919,8 @@ public class CitaService : ICitaService
                 HoraFin = c.HoraFin,
                 Estado = c.Estado,
                 FechaCreacion = c.FechaCreacion,
+                SucursalId = c.SucursalId,
+                SucursalNombre = c.Sucursal != null ? c.Sucursal.Nombre : null,
                 ClienteId = c.ClienteId,
                 ClienteNombre = c.Cliente != null ? c.Cliente.NombreCompleto : null,
                 ClienteActivo = c.Cliente != null && c.Cliente.Activo,
@@ -877,6 +967,9 @@ public class CitaService : ICitaService
         if (filtro.MecanicoId is int mecanicoId)
             query = query.Where(c => c.CitaMecanicos.Any(cm => cm.MecanicoId == mecanicoId));
 
+        if (filtro.SucursalId is int sucursalId)
+            query = query.Where(c => c.SucursalId == sucursalId);
+
         if (filtro.Estado is EstadoCita estado)
             query = query.Where(c => c.Estado == estado);
 
@@ -889,8 +982,8 @@ public class CitaService : ICitaService
         var placa = Formatos.NormalizarPlaca(termino);
 
         return query.Where(c =>
-            EF.Functions.Like(c.Cliente.NombreCompleto, $"%{termino}%")
-            || (c.Vehiculo != null && EF.Functions.Like(c.Vehiculo.Placa, $"%{termino}%"))
-            || (c.Vehiculo != null && placa.Length > 0 && EF.Functions.Like(c.Vehiculo.Placa, $"%{placa}%")));
+            EF.Functions.ILike(c.Cliente.NombreCompleto, $"%{termino}%")
+            || (c.Vehiculo != null && EF.Functions.ILike(c.Vehiculo.Placa, $"%{termino}%"))
+            || (c.Vehiculo != null && placa.Length > 0 && EF.Functions.ILike(c.Vehiculo.Placa, $"%{placa}%")));
     }
 }

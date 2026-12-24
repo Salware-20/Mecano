@@ -13,14 +13,23 @@ namespace Mecano.Logica.Servicios;
 
 public class CategoriaService : ICategoriaService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<CategoriaService> _logger;
+    private readonly ITallerContext? _tallerContext;
 
-    public CategoriaService(IDbContextFactory<MySQLDBContext> factory, ILogger<CategoriaService> logger)
+    public CategoriaService(
+        IDbContextFactory<MecanoDBContext> factory,
+        ILogger<CategoriaService> logger,
+        ITallerContext? tallerContext = null)
     {
         _factory = factory;
         _logger = logger;
+        _tallerContext = tallerContext;
     }
+
+    private int TallerRequerido =>
+        _tallerContext?.TallerId
+        ?? throw new InvalidOperationException("La operación requiere una sesión de taller.");
     // ~~~ READ (lista) ~~~
     public async Task<List<CategoriaDTO>> ObtenerTodasAsync()
     {
@@ -67,8 +76,9 @@ public class CategoriaService : ICategoriaService
 
         var nueva = new Categoria
         {
+            TallerId = TallerRequerido,
             Nombre = dto.Nombre.Trim(),
-            Descripcion = dto.Descripcion.Trim()
+            Descripcion = dto.Descripcion?.Trim()
         };
 
         context.Categorias.Add(nueva);
@@ -80,7 +90,8 @@ public class CategoriaService : ICategoriaService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var categoria = await context.Categorias.FindAsync(dto.Id);
+        var categoria = await context.Categorias
+            .FirstOrDefaultAsync(c => c.CategoriaId == dto.Id);
         if (categoria is null) return false;
 
         if (await ExisteNombreAsync(dto.Nombre, excluirId: dto.Id)) 

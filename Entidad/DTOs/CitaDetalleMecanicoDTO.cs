@@ -21,6 +21,9 @@ namespace Mecano.Entidad.DTOs
         public EstadoCita Estado { get; set; }
         public DateTime FechaCreacion { get; set; }
 
+        public int SucursalId { get; set; }
+        public string? SucursalNombre { get; set; }
+
         // Cliente: solo nombre y estado (sin PII de contacto).
         public int ClienteId { get; set; }
         public string? ClienteNombre { get; set; }

@@ -4,20 +4,20 @@ using Mecano.Entidad.Clases;
 using Mecano.Entidad.Constantes;
 using Mecano.Logica.Utilidades;
 using Microsoft.EntityFrameworkCore;
-using Testcontainers.MySql;
+using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace Mecano.Tests.Integration;
 
 /// <summary>
-/// Levanta un MySQL 8 efímero con Testcontainers, aplica las migraciones reales
+/// Levanta un PostgreSQL 17 efímero con Testcontainers, aplica las migraciones reales
 /// y siembra el mínimo necesario para probar los servicios de citas.
 /// Si Docker no está disponible, las pruebas se omiten en lugar de fallar.
 /// </summary>
-public sealed class MySqlFixture : IAsyncLifetime
+public sealed class PostgresFixture : IAsyncLifetime
 {
-    private MySqlContainer? _container;
-    private DbContextOptions<MySQLDBContext>? _options;
+    private PostgreSqlContainer? _container;
+    private DbContextOptions<MecanoDBContext>? _options;
 
     public string? ConnectionString { get; private set; }
     public string? SkipReason { get; private set; }
@@ -33,6 +33,8 @@ public sealed class MySqlFixture : IAsyncLifetime
     public int MecanicoMotorId { get; private set; }
     public int ClienteId { get; private set; }
     public int VehiculoId { get; private set; }
+    public int TallerId { get; private set; }
+    public int SucursalId { get; private set; }
 
     public async Task InitializeAsync()
     {
@@ -44,7 +46,7 @@ public sealed class MySqlFixture : IAsyncLifetime
 
         try
         {
-            _container = new MySqlBuilder("mysql:8.0.41")
+            _container = new PostgreSqlBuilder("postgres:17-alpine")
                 .WithDatabase("mecano_tests")
                 .WithUsername("mecano")
                 .WithPassword("MecanoTest123!")
@@ -52,8 +54,8 @@ public sealed class MySqlFixture : IAsyncLifetime
 
             await _container.StartAsync();
             ConnectionString = _container.GetConnectionString();
-            _options = new DbContextOptionsBuilder<MySQLDBContext>()
-                .UseMySql(ConnectionString, new MySqlServerVersion(new Version(8, 0, 41)))
+            _options = new DbContextOptionsBuilder<MecanoDBContext>()
+                .UseNpgsql(ConnectionString)
                 .Options;
 
             await using var context = CreateContext();
@@ -62,18 +64,20 @@ public sealed class MySqlFixture : IAsyncLifetime
         }
         catch (Exception ex)
         {
-            SkipReason = $"No se pudo preparar MySQL de pruebas: {ex.Message}";
+            SkipReason = $"No se pudo preparar PostgreSQL de pruebas: {ex.Message}";
             ConnectionString = null;
             await DisposeAsync();
         }
     }
 
-    public MySQLDBContext CreateContext()
+    public MecanoDBContext CreateContext()
     {
         if (_options is null)
-            throw new InvalidOperationException("El contenedor de MySQL no está disponible.");
+        {
+            throw new InvalidOperationException("El contenedor de PostgreSQL no está disponible.");
+        }
 
-        return new MySQLDBContext(_options);
+        return new MecanoDBContext(_options);
     }
 
     public async Task DisposeAsync()
@@ -85,10 +89,33 @@ public sealed class MySqlFixture : IAsyncLifetime
         }
     }
 
-    private async Task SeedAsync(MySQLDBContext context)
+    private async Task SeedAsync(MecanoDBContext context)
     {
-        var frenos = new Categoria { Nombre = "Frenos", Descripcion = "Sistema de frenos" };
-        var motor = new Categoria { Nombre = "Motor", Descripcion = "Sistema de motor" };
+        var taller = new Taller
+        {
+            Nombre = "Taller Pruebas",
+            ZonaHoraria = "America/Costa_Rica",
+            Activo = true,
+            FechaCreacion = DateTime.Now
+        };
+        context.Talleres.Add(taller);
+        await context.SaveChangesAsync();
+        TallerId = taller.TallerId;
+
+        var sucursal = new Sucursal
+        {
+            TallerId = taller.TallerId,
+            Nombre = "Sucursal Principal",
+            EsPrincipal = true,
+            Activa = true,
+            FechaCreacion = DateTime.Now
+        };
+        context.Sucursales.Add(sucursal);
+        await context.SaveChangesAsync();
+        SucursalId = sucursal.SucursalId;
+
+        var frenos = new Categoria { TallerId = taller.TallerId, Nombre = "Frenos", Descripcion = "Sistema de frenos" };
+        var motor = new Categoria { TallerId = taller.TallerId, Nombre = "Motor", Descripcion = "Sistema de motor" };
         context.Categorias.AddRange(frenos, motor);
         await context.SaveChangesAsync();
 
@@ -97,6 +124,7 @@ public sealed class MySqlFixture : IAsyncLifetime
 
         var servicioFrenos = new Servicio
         {
+            TallerId = taller.TallerId,
             Nombre = "Cambio de pastillas",
             Precio = 25000,
             DuracionMinutos = 60,
@@ -105,6 +133,7 @@ public sealed class MySqlFixture : IAsyncLifetime
         };
         var servicioMotor = new Servicio
         {
+            TallerId = taller.TallerId,
             Nombre = "Alineación",
             Precio = 30000,
             DuracionMinutos = 60,
@@ -113,6 +142,7 @@ public sealed class MySqlFixture : IAsyncLifetime
         };
         var servicioInactivo = new Servicio
         {
+            TallerId = taller.TallerId,
             Nombre = "Servicio descontinuado",
             Precio = 10000,
             DuracionMinutos = 30,
@@ -129,6 +159,7 @@ public sealed class MySqlFixture : IAsyncLifetime
         var hash = PasswordHasher.Hash("Mecanico123*");
         var carlos = new Mecanico
         {
+            TallerId = taller.TallerId,
             Nombre = "Carlos Pruebas",
             Email = "carlos.pruebas@mecano.cr",
             HashPassword = hash,
@@ -138,6 +169,7 @@ public sealed class MySqlFixture : IAsyncLifetime
         };
         var pedro = new Mecanico
         {
+            TallerId = taller.TallerId,
             Nombre = "Pedro Inactivo",
             Email = "pedro.pruebas@mecano.cr",
             HashPassword = hash,
@@ -148,6 +180,7 @@ public sealed class MySqlFixture : IAsyncLifetime
         };
         var maria = new Mecanico
         {
+            TallerId = taller.TallerId,
             Nombre = "María Pruebas",
             Email = "maria.pruebas@mecano.cr",
             HashPassword = hash,
@@ -164,6 +197,7 @@ public sealed class MySqlFixture : IAsyncLifetime
 
         var cliente = new Cliente
         {
+            TallerId = taller.TallerId,
             CedulaIdentidad = "101110111",
             TipoIdentificacion = TipoIdentificacion.Nacional,
             NombreCompleto = "Cliente de Pruebas",
@@ -178,6 +212,7 @@ public sealed class MySqlFixture : IAsyncLifetime
 
         var vehiculo = new Vehiculo
         {
+            TallerId = taller.TallerId,
             ClienteId = cliente.ClienteId,
             Placa = "ABC123",
             Marca = "Toyota",
@@ -221,7 +256,7 @@ public sealed class MySqlFixture : IAsyncLifetime
     }
 }
 
-[CollectionDefinition("MySQL")]
-public sealed class MySqlCollection : ICollectionFixture<MySqlFixture>
+[CollectionDefinition("Postgres")]
+public sealed class PostgresCollection : ICollectionFixture<PostgresFixture>
 {
 }

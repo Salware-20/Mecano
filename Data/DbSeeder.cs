@@ -15,14 +15,14 @@ namespace Mecano.Data
 {
     public class DbSeeder
     {
-        private readonly IDbContextFactory<MySQLDBContext> _factory;
+        private readonly IDbContextFactory<MecanoDBContext> _factory;
         private readonly IConfiguration _configuration;
         private readonly IWebHostEnvironment _environment;
         private readonly ILogger<DbSeeder> _logger;
         private readonly IReloj _reloj;
 
         public DbSeeder(
-            IDbContextFactory<MySQLDBContext> factory,
+            IDbContextFactory<MecanoDBContext> factory,
             IConfiguration configuration,
             IWebHostEnvironment environment,
             ILogger<DbSeeder> logger,
@@ -71,66 +71,102 @@ namespace Mecano.Data
                 // cuando de verdad hay que sembrar los datos de demostración.
                 var defaultMecPassword = AuthServices.HashPassword("Mecanico123*");
 
-                var catFrenos = new Categoria { Nombre = "Frenos", Descripcion = "Servicios relacionados con el sistema de frenos" };
-                var catMotor = new Categoria { Nombre = "Motor", Descripcion = "Diagnóstico y reparación del motor" };
-                var catSuspension = new Categoria { Nombre = "Suspensión", Descripcion = "Reparación y ajuste de suspensión" };
-                var catMantGeneral = new Categoria { Nombre = "Mantenimiento General", Descripcion = "Servicios de mantenimiento preventivo" };
+                // Taller demo (tenant) con su sucursal principal implícita y una adicional opcional.
+                var tallerDemo = new Taller
+                {
+                    Nombre = "Taller Mecano Demo",
+                    ZonaHoraria = "America/Costa_Rica",
+                    Activo = true,
+                    FechaCreacion = _reloj.Ahora
+                };
+                context.Talleres.Add(tallerDemo);
+                await context.SaveChangesAsync();
+                var tallerId = tallerDemo.TallerId;
+
+                var sucursalPrincipal = new Sucursal
+                {
+                    TallerId = tallerId,
+                    Nombre = "Sucursal Principal",
+                    Direccion = "San José, Costa Rica",
+                    Telefono = "22220000",
+                    EsPrincipal = true,
+                    Activa = true,
+                    FechaCreacion = _reloj.Ahora
+                };
+                var sucursalNorte = new Sucursal
+                {
+                    TallerId = tallerId,
+                    Nombre = "Sucursal Norte",
+                    Direccion = "Heredia, Costa Rica",
+                    Telefono = "22220001",
+                    EsPrincipal = false,
+                    Activa = true,
+                    FechaCreacion = _reloj.Ahora
+                };
+                context.Sucursales.AddRange(sucursalPrincipal, sucursalNorte);
+                await context.SaveChangesAsync();
+                var sucursalPrincipalId = sucursalPrincipal.SucursalId;
+
+                var catFrenos = new Categoria { TallerId = tallerId, Nombre = "Frenos", Descripcion = "Servicios relacionados con el sistema de frenos" };
+                var catMotor = new Categoria { TallerId = tallerId, Nombre = "Motor", Descripcion = "Diagnóstico y reparación del motor" };
+                var catSuspension = new Categoria { TallerId = tallerId, Nombre = "Suspensión", Descripcion = "Reparación y ajuste de suspensión" };
+                var catMantGeneral = new Categoria { TallerId = tallerId, Nombre = "Mantenimiento General", Descripcion = "Servicios de mantenimiento preventivo" };
 
                 context.Categorias.AddRange(catFrenos, catMotor, catSuspension, catMantGeneral);
                 await context.SaveChangesAsync();
 
-                var servPastillas = new Servicio { Nombre = "Cambio de pastillas de freno", CategoriaId = catFrenos.CategoriaId, DuracionMinutos = 45, Precio = 35000 };
-                var servRectificado = new Servicio { Nombre = "Rectificado de discos", CategoriaId = catFrenos.CategoriaId, DuracionMinutos = 90, Precio = 50000 };
-                var servDiagMotor = new Servicio { Nombre = "Diagnóstico de motor", CategoriaId = catMotor.CategoriaId, DuracionMinutos = 60, Precio = 25000 };
-                var servAfinado = new Servicio { Nombre = "Afinado de motor", CategoriaId = catMotor.CategoriaId, DuracionMinutos = 120, Precio = 75000 };
-                var servAlineado = new Servicio { Nombre = "Alineado y balanceo", CategoriaId = catSuspension.CategoriaId, DuracionMinutos = 60, Precio = 30000 };
-                var servAmortiguadores = new Servicio { Nombre = "Cambio de amortiguadores", CategoriaId = catSuspension.CategoriaId, DuracionMinutos = 90, Precio = 65000 };
-                var servAceite = new Servicio { Nombre = "Cambio de aceite", CategoriaId = catMantGeneral.CategoriaId, DuracionMinutos = 30, Precio = 20000 };
-                var servRevision = new Servicio { Nombre = "Revisión general", CategoriaId = catMantGeneral.CategoriaId, DuracionMinutos = 60, Precio = 15000 };
+                var servPastillas = new Servicio { TallerId = tallerId, Nombre = "Cambio de pastillas de freno", CategoriaId = catFrenos.CategoriaId, DuracionMinutos = 45, Precio = 35000 };
+                var servRectificado = new Servicio { TallerId = tallerId, Nombre = "Rectificado de discos", CategoriaId = catFrenos.CategoriaId, DuracionMinutos = 90, Precio = 50000 };
+                var servDiagMotor = new Servicio { TallerId = tallerId, Nombre = "Diagnóstico de motor", CategoriaId = catMotor.CategoriaId, DuracionMinutos = 60, Precio = 25000 };
+                var servAfinado = new Servicio { TallerId = tallerId, Nombre = "Afinado de motor", CategoriaId = catMotor.CategoriaId, DuracionMinutos = 120, Precio = 75000 };
+                var servAlineado = new Servicio { TallerId = tallerId, Nombre = "Alineado y balanceo", CategoriaId = catSuspension.CategoriaId, DuracionMinutos = 60, Precio = 30000 };
+                var servAmortiguadores = new Servicio { TallerId = tallerId, Nombre = "Cambio de amortiguadores", CategoriaId = catSuspension.CategoriaId, DuracionMinutos = 90, Precio = 65000 };
+                var servAceite = new Servicio { TallerId = tallerId, Nombre = "Cambio de aceite", CategoriaId = catMantGeneral.CategoriaId, DuracionMinutos = 30, Precio = 20000 };
+                var servRevision = new Servicio { TallerId = tallerId, Nombre = "Revisión general", CategoriaId = catMantGeneral.CategoriaId, DuracionMinutos = 60, Precio = 15000 };
 
                 context.Servicio.AddRange(servPastillas, servRectificado, servDiagMotor, servAfinado, servAlineado, servAmortiguadores, servAceite, servRevision);
                 await context.SaveChangesAsync();
 
                 // Inventario de demostración: códigos, costo, precio y umbral de reposición.
-                var repPastillas = new Repuesto { Nombre = "Pastillas de freno delanteras", Codigo = "FR-001", Costo = 18000, PrecioVenta = 32000, Stock = 12, StockMinimo = 4 };
-                var repDiscos = new Repuesto { Nombre = "Discos de freno", Codigo = "FR-002", Costo = 45000, PrecioVenta = 72000, Stock = 6, StockMinimo = 2 };
-                var repAceite = new Repuesto { Nombre = "Aceite de motor 5W-30 (4 L)", Codigo = "MT-001", Costo = 22000, PrecioVenta = 35000, Stock = 20, StockMinimo = 5 };
-                var repFiltroAceite = new Repuesto { Nombre = "Filtro de aceite", Codigo = "MT-002", Costo = 4500, PrecioVenta = 9000, Stock = 30, StockMinimo = 10 };
-                var repBujia = new Repuesto { Nombre = "Bujía de encendido", Codigo = "MT-003", Costo = 3500, PrecioVenta = 7500, Stock = 40, StockMinimo = 12 };
-                var repAmortiguador = new Repuesto { Nombre = "Amortiguador delantero", Codigo = "SU-001", Costo = 38000, PrecioVenta = 62000, Stock = 8, StockMinimo = 3 };
-                var repBateria = new Repuesto { Nombre = "Batería 12 V 600 CCA", Codigo = "EL-001", Costo = 65000, PrecioVenta = 95000, Stock = 4, StockMinimo = 2 };
-                var repLimpia = new Repuesto { Nombre = "Limpiaparabrisas 22\"", Codigo = "AC-001", Costo = 6000, PrecioVenta = 12000, Stock = 15, StockMinimo = 5 };
+                var repPastillas = new Repuesto { TallerId = tallerId, Nombre = "Pastillas de freno delanteras", Codigo = "FR-001", Costo = 18000, PrecioVenta = 32000, Stock = 12, StockMinimo = 4 };
+                var repDiscos = new Repuesto { TallerId = tallerId, Nombre = "Discos de freno", Codigo = "FR-002", Costo = 45000, PrecioVenta = 72000, Stock = 6, StockMinimo = 2 };
+                var repAceite = new Repuesto { TallerId = tallerId, Nombre = "Aceite de motor 5W-30 (4 L)", Codigo = "MT-001", Costo = 22000, PrecioVenta = 35000, Stock = 20, StockMinimo = 5 };
+                var repFiltroAceite = new Repuesto { TallerId = tallerId, Nombre = "Filtro de aceite", Codigo = "MT-002", Costo = 4500, PrecioVenta = 9000, Stock = 30, StockMinimo = 10 };
+                var repBujia = new Repuesto { TallerId = tallerId, Nombre = "Bujía de encendido", Codigo = "MT-003", Costo = 3500, PrecioVenta = 7500, Stock = 40, StockMinimo = 12 };
+                var repAmortiguador = new Repuesto { TallerId = tallerId, Nombre = "Amortiguador delantero", Codigo = "SU-001", Costo = 38000, PrecioVenta = 62000, Stock = 8, StockMinimo = 3 };
+                var repBateria = new Repuesto { TallerId = tallerId, Nombre = "Batería 12 V 600 CCA", Codigo = "EL-001", Costo = 65000, PrecioVenta = 95000, Stock = 4, StockMinimo = 2 };
+                var repLimpia = new Repuesto { TallerId = tallerId, Nombre = "Limpiaparabrisas 22\"", Codigo = "AC-001", Costo = 6000, PrecioVenta = 12000, Stock = 15, StockMinimo = 5 };
 
                 context.Repuesto.AddRange(
                     repPastillas, repDiscos, repAceite, repFiltroAceite,
                     repBujia, repAmortiguador, repBateria, repLimpia);
                 await context.SaveChangesAsync();
 
-                var mecCarlos = new Mecanico { Nombre = "Carlos Rodríguez", Email = CorreoCorporativo.Componer("carlos"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("1-1111-1111", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110001"), EspecialidadId = catFrenos.CategoriaId, Activo = true };
-                var mecMaria = new Mecanico { Nombre = "María López", Email = CorreoCorporativo.Componer("maria"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("2-2222-2222", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110002"), EspecialidadId = catMotor.CategoriaId, Activo = true };
-                var mecJose = new Mecanico { Nombre = "José Hernández", Email = CorreoCorporativo.Componer("jose"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("3-3333-3333", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110003"), EspecialidadId = catSuspension.CategoriaId, Activo = true };
-                var mecAna = new Mecanico { Nombre = "Ana Mora", Email = CorreoCorporativo.Componer("ana"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("4-4444-4444", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110004"), EspecialidadId = catMantGeneral.CategoriaId, Activo = true };
-                var mecPedro = new Mecanico { Nombre = "Pedro Jiménez", Email = CorreoCorporativo.Componer("pedro"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("5-5555-5555", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110005"), EspecialidadId = catMotor.CategoriaId, Activo = false };
+                var mecCarlos = new Mecanico { TallerId = tallerId, Nombre = "Carlos Rodríguez", Email = CorreoCorporativo.Componer("carlos"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("1-1111-1111", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110001"), EspecialidadId = catFrenos.CategoriaId, Activo = true };
+                var mecMaria = new Mecanico { TallerId = tallerId, Nombre = "María López", Email = CorreoCorporativo.Componer("maria"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("2-2222-2222", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110002"), EspecialidadId = catMotor.CategoriaId, Activo = true };
+                var mecJose = new Mecanico { TallerId = tallerId, Nombre = "José Hernández", Email = CorreoCorporativo.Componer("jose"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("3-3333-3333", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110003"), EspecialidadId = catSuspension.CategoriaId, Activo = true };
+                var mecAna = new Mecanico { TallerId = tallerId, Nombre = "Ana Mora", Email = CorreoCorporativo.Componer("ana"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("4-4444-4444", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110004"), EspecialidadId = catMantGeneral.CategoriaId, Activo = true };
+                var mecPedro = new Mecanico { TallerId = tallerId, Nombre = "Pedro Jiménez", Email = CorreoCorporativo.Componer("pedro"), HashPassword = defaultMecPassword, Cedula = Formatos.NormalizarIdentificacion("5-5555-5555", TipoIdentificacion.Nacional), Telefono = Formatos.SoloDigitos("70110005"), EspecialidadId = catMotor.CategoriaId, Activo = false };
 
                 context.Mecanico.AddRange(mecCarlos, mecMaria, mecJose, mecAna, mecPedro);
                 await context.SaveChangesAsync();
 
                 // Cédula y teléfono se guardan solo con dígitos (invariante de ClienteService).
                 // El formato legible "1-0101-0101" / "8888-1111" lo aplica Formatos en la UI.
-                var cliJuan = new Cliente { NombreCompleto = "Juan Pérez", CedulaIdentidad = "101010101", TipoIdentificacion = TipoIdentificacion.Nacional, Telefono = "88881111" };
-                var cliLaura = new Cliente { NombreCompleto = "Laura Vargas", CedulaIdentidad = "202020202", TipoIdentificacion = TipoIdentificacion.Nacional, Telefono = "88882222" };
-                var cliRoberto = new Cliente { NombreCompleto = "Roberto Solís", CedulaIdentidad = "303030303", TipoIdentificacion = TipoIdentificacion.Nacional, Telefono = "88883333" };
+                var cliJuan = new Cliente { TallerId = tallerId, NombreCompleto = "Juan Pérez", CedulaIdentidad = "101010101", TipoIdentificacion = TipoIdentificacion.Nacional, Telefono = "88881111" };
+                var cliLaura = new Cliente { TallerId = tallerId, NombreCompleto = "Laura Vargas", CedulaIdentidad = "202020202", TipoIdentificacion = TipoIdentificacion.Nacional, Telefono = "88882222" };
+                var cliRoberto = new Cliente { TallerId = tallerId, NombreCompleto = "Roberto Solís", CedulaIdentidad = "303030303", TipoIdentificacion = TipoIdentificacion.Nacional, Telefono = "88883333" };
 
                 context.Cliente.AddRange(cliJuan, cliLaura, cliRoberto);
                 await context.SaveChangesAsync();
 
                 // La placa se guarda en mayúsculas sin guiones (invariante de VehiculoService).
                 // El formato legible "ABC-123" lo aplica Formatos en la UI.
-                var vehJuan1 = new Vehiculo { Placa = "ABC123", Marca = "Toyota", Modelo = "Corolla", Anio = 2020, Color = "Blanco", Kilometraje = 45000, Notas = "Cambio de aceite al día.", ClienteId = cliJuan.ClienteId, Activo = true };
-                var vehJuan2 = new Vehiculo { Placa = "DEF456", Marca = "Honda", Modelo = "CRV", Anio = 2019, Color = "Gris", Kilometraje = 78000, ClienteId = cliJuan.ClienteId, Activo = true };
-                var vehLaura = new Vehiculo { Placa = "GHI789", Marca = "Hyundai", Modelo = "Tucson", Anio = 2021, Color = "Azul", Kilometraje = 21000, ClienteId = cliLaura.ClienteId, Activo = true };
-                var vehRoberto1 = new Vehiculo { Placa = "JKL012", Marca = "Nissan", Modelo = "Sentra", Anio = 2018, Color = "Negro", Kilometraje = 96000, ClienteId = cliRoberto.ClienteId, Activo = true };
-                var vehRoberto2 = new Vehiculo { Placa = "MNO345", Marca = "Suzuki", Modelo = "Vitara", Anio = 2022, Color = "Rojo", Kilometraje = 15000, Notas = "Pendiente revisión de frenos.", ClienteId = cliRoberto.ClienteId, Activo = true };
+                var vehJuan1 = new Vehiculo { TallerId = tallerId, Placa = "ABC123", Marca = "Toyota", Modelo = "Corolla", Anio = 2020, Color = "Blanco", Kilometraje = 45000, Notas = "Cambio de aceite al día.", ClienteId = cliJuan.ClienteId, Activo = true };
+                var vehJuan2 = new Vehiculo { TallerId = tallerId, Placa = "DEF456", Marca = "Honda", Modelo = "CRV", Anio = 2019, Color = "Gris", Kilometraje = 78000, ClienteId = cliJuan.ClienteId, Activo = true };
+                var vehLaura = new Vehiculo { TallerId = tallerId, Placa = "GHI789", Marca = "Hyundai", Modelo = "Tucson", Anio = 2021, Color = "Azul", Kilometraje = 21000, ClienteId = cliLaura.ClienteId, Activo = true };
+                var vehRoberto1 = new Vehiculo { TallerId = tallerId, Placa = "JKL012", Marca = "Nissan", Modelo = "Sentra", Anio = 2018, Color = "Negro", Kilometraje = 96000, ClienteId = cliRoberto.ClienteId, Activo = true };
+                var vehRoberto2 = new Vehiculo { TallerId = tallerId, Placa = "MNO345", Marca = "Suzuki", Modelo = "Vitara", Anio = 2022, Color = "Rojo", Kilometraje = 15000, Notas = "Pendiente revisión de frenos.", ClienteId = cliRoberto.ClienteId, Activo = true };
 
                 context.Vehiculo.AddRange(vehJuan1, vehJuan2, vehLaura, vehRoberto1, vehRoberto2);
                 await context.SaveChangesAsync();
@@ -142,11 +178,13 @@ namespace Mecano.Data
                 
                 var cita1 = new Cita
                 {
+                    TallerId = tallerId,
+                    SucursalId = sucursalPrincipalId,
                     ClienteId = cliJuan.ClienteId,
                     VehiculoId = vehJuan1.VehiculoId,
                     ServicioId = servPastillas.ServicioId,
                     PrecioAcordado = servPastillas.Precio,
-                    CitaMecanicos = new List<CitaMecanico> { new CitaMecanico { MecanicoId = mecCarlos.MecanicoId } },
+                    CitaMecanicos = new List<CitaMecanico> { new CitaMecanico { TallerId = tallerId, MecanicoId = mecCarlos.MecanicoId } },
                     Fecha = tomorrow,
                     HoraInicio = new TimeOnly(9, 0),
                     HoraFin = new TimeOnly(9, 45),
@@ -155,11 +193,13 @@ namespace Mecano.Data
                 
                 var cita2 = new Cita
                 {
+                    TallerId = tallerId,
+                    SucursalId = sucursalPrincipalId,
                     ClienteId = cliLaura.ClienteId,
                     VehiculoId = vehLaura.VehiculoId,
                     ServicioId = servDiagMotor.ServicioId,
                     PrecioAcordado = servDiagMotor.Precio,
-                    CitaMecanicos = new List<CitaMecanico> { new CitaMecanico { MecanicoId = mecMaria.MecanicoId } },
+                    CitaMecanicos = new List<CitaMecanico> { new CitaMecanico { TallerId = tallerId, MecanicoId = mecMaria.MecanicoId } },
                     Fecha = dayAfter,
                     HoraInicio = new TimeOnly(10, 0),
                     HoraFin = new TimeOnly(11, 0),
@@ -168,11 +208,13 @@ namespace Mecano.Data
 
                 var cita3 = new Cita
                 {
+                    TallerId = tallerId,
+                    SucursalId = sucursalPrincipalId,
                     ClienteId = cliRoberto.ClienteId,
                     VehiculoId = vehRoberto1.VehiculoId,
                     ServicioId = servRevision.ServicioId,
                     PrecioAcordado = servRevision.Precio,
-                    CitaMecanicos = new List<CitaMecanico> { new CitaMecanico { MecanicoId = mecAna.MecanicoId } },
+                    CitaMecanicos = new List<CitaMecanico> { new CitaMecanico { TallerId = tallerId, MecanicoId = mecAna.MecanicoId } },
                     Fecha = today,
                     HoraInicio = new TimeOnly(12, 0),
                     HoraFin = new TimeOnly(12, 30),
@@ -183,6 +225,7 @@ namespace Mecano.Data
                 // aparte, para que el dashboard y el informe muestren ambos casos.
                 cita3.Repuestos.Add(new CitaRepuesto
                 {
+                    TallerId = tallerId,
                     RepuestoId = repAceite.RepuestoId,
                     Cantidad = 1,
                     PrecioUnitario = repAceite.PrecioVenta,
@@ -191,6 +234,7 @@ namespace Mecano.Data
                 });
                 cita3.Repuestos.Add(new CitaRepuesto
                 {
+                    TallerId = tallerId,
                     RepuestoId = repFiltroAceite.RepuestoId,
                     Cantidad = 1,
                     PrecioUnitario = repFiltroAceite.PrecioVenta,
@@ -205,7 +249,9 @@ namespace Mecano.Data
                     new[] { servPastillas, servRectificado, servDiagMotor, servAfinado, servAlineado, servAmortiguadores, servAceite, servRevision },
                     new[] { mecCarlos, mecMaria, mecJose, mecAna },
                     new[] { vehJuan1, vehJuan2, vehLaura, vehRoberto1, vehRoberto2 },
-                    hoy);
+                    hoy,
+                    tallerId,
+                    sucursalPrincipalId);
 
                 context.Cita.AddRange(cita1, cita2, cita3);
                 context.Cita.AddRange(citasDemo);
@@ -215,22 +261,71 @@ namespace Mecano.Data
                     citasDemo.Count, 3 + citasDemo.Count);
             }
 
+            // Dueño de taller demo (solo cuando se siembran datos de demostración). Si ya
+            // existe un taller (por ejemplo tras migrar datos previos) se asegura un dueño
+            // para el primer taller para que se pueda iniciar sesión con el rol Dueño.
+            if (seedDemoData)
+            {
+                var tallerDueno = await context.Talleres.OrderBy(t => t.TallerId).FirstOrDefaultAsync();
+                if (tallerDueno is not null)
+                {
+                    var ownerEmail = (_configuration["Seed:Owner:Email"] ?? CorreoCorporativo.Componer("dueno")).Trim();
+                    var ownerPassword = _configuration["Seed:Owner:Password"] ?? "Dueno123*";
+                    var owner = await context.Administradors.IgnoreQueryFilters()
+                        .FirstOrDefaultAsync(a => a.Email.ToLower() == ownerEmail.ToLowerInvariant());
+
+                    if (owner is null)
+                    {
+                        owner = new Administrador
+                        {
+                            TallerId = tallerDueno.TallerId,
+                            Nombre = "Dueño del Taller",
+                            Email = ownerEmail,
+                            Telefono = Formatos.SoloDigitos("60000000"),
+                            TipoIdentificacion = TipoIdentificacion.Nacional,
+                            Activo = true,
+                            EsAdminGlobal = false,
+                            EsDueno = true,
+                            HashPassword = AuthServices.HashPassword(ownerPassword)
+                        };
+                        context.Administradors.Add(owner);
+                        await context.SaveChangesAsync();
+                        _logger.LogInformation("Dueño demo creado ({Email}) para el taller #{TallerId}.", ownerEmail, tallerDueno.TallerId);
+                    }
+                    else
+                    {
+                        bool modified = false;
+                        if (owner.TallerId != tallerDueno.TallerId) { owner.TallerId = tallerDueno.TallerId; modified = true; }
+                        if (!owner.EsDueno) { owner.EsDueno = true; modified = true; }
+                        if (owner.EsAdminGlobal) { owner.EsAdminGlobal = false; modified = true; }
+                        if (!owner.Activo) { owner.Activo = true; modified = true; }
+                        if (modified)
+                        {
+                            await context.SaveChangesAsync();
+                            _logger.LogInformation("Dueño demo actualizado ({Email}) en el taller #{TallerId}.", owner.Email, tallerDueno.TallerId);
+                        }
+                    }
+                }
+            }
+
             // Seed y actualización del Administrador Global ("adminglobal")
             // Las credenciales de producción deben proveerse mediante user-secrets o variables de entorno
             var globalAdminEmail = _configuration["Seed:GlobalAdmin:Email"] ?? CorreoCorporativo.Componer("adminglobal");
             var globalAdminPassword = _configuration["Seed:GlobalAdmin:Password"] ?? "AdminGlobal123*";
 
-            var adminGlobal = await context.Administradors.FirstOrDefaultAsync(a => a.EsAdminGlobal || a.Email == globalAdminEmail);
+            var adminGlobal = await context.Administradors.FirstOrDefaultAsync(a => a.EsAdminGlobal || a.Email.ToLower() == globalAdminEmail.Trim().ToLowerInvariant());
             if (adminGlobal is null)
             {
                 adminGlobal = new Administrador
                 {
+                    TallerId = null,
                     Cedula = Formatos.NormalizarIdentificacion("109990999", TipoIdentificacion.Nacional),
                     Email = globalAdminEmail,
                     Nombre = "Administrador Global",
                     Telefono = Formatos.SoloDigitos("61321206"),
                     Activo = true,
                     EsAdminGlobal = true,
+                    EsDueno = false,
                     HashPassword = AuthServices.HashPassword(globalAdminPassword)
                 };
                 await context.Administradors.AddAsync(adminGlobal);
@@ -243,6 +338,16 @@ namespace Mecano.Data
                 if (!adminGlobal.EsAdminGlobal)
                 {
                     adminGlobal.EsAdminGlobal = true;
+                    modified = true;
+                }
+                if (adminGlobal.TallerId is not null)
+                {
+                    adminGlobal.TallerId = null;
+                    modified = true;
+                }
+                if (adminGlobal.EsDueno)
+                {
+                    adminGlobal.EsDueno = false;
                     modified = true;
                 }
                 if (!adminGlobal.Activo)
@@ -312,7 +417,9 @@ namespace Mecano.Data
             IReadOnlyList<Servicio> servicios,
             IReadOnlyList<Mecanico> mecanicosActivos,
             IReadOnlyList<Vehiculo> vehiculos,
-            DateTime hoy)
+            DateTime hoy,
+            int tallerId,
+            int sucursalId)
         {
             var fechaHistorica = HorarioAtencion.EsDiaNoLaboral(hoy) ? hoy.AddDays(1) : hoy;
 
@@ -415,11 +522,13 @@ namespace Mecano.Data
 
                 citas.Add(new Cita
                 {
+                    TallerId = tallerId,
+                    SucursalId = sucursalId,
                     ClienteId = vehiculo.ClienteId!.Value, // el cliente es el dueño del vehículo
                     VehiculoId = vehiculo.VehiculoId,
                     ServicioId = servicio.ServicioId,
                     PrecioAcordado = servicio.Precio,
-                    CitaMecanicos = new List<CitaMecanico> { new CitaMecanico { MecanicoId = mecanico.MecanicoId } },
+                    CitaMecanicos = new List<CitaMecanico> { new CitaMecanico { TallerId = tallerId, MecanicoId = mecanico.MecanicoId } },
                     Fecha = fecha,
                     HoraInicio = inicio,
                     HoraFin = inicio.AddMinutes(servicio.DuracionMinutos),

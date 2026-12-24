@@ -10,6 +10,8 @@ namespace Mecano.Entidad.Clases
     {
         public int VehiculoId { get; set; }
 
+        public int TallerId { get; set; }
+
         // Foreign key to Cliente
         public int? ClienteId { get; set; }
         public Cliente? Cliente { get; set; }

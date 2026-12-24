@@ -10,6 +10,8 @@ namespace Mecano.Entidad.Clases
     {
         public int ServicioId { get; set; }
 
+        public int TallerId { get; set; }
+
         [Required]
         [MaxLength(150)]
         public string Nombre { get; set; } = string.Empty;
@@ -17,7 +19,7 @@ namespace Mecano.Entidad.Clases
         [MaxLength(500)]
         public string? Descripcion { get; set; }
 
-        [Column(TypeName = "decimal(10,2)")]
+        [Column(TypeName = "numeric(10,2)")]
         public decimal Precio { get; set; }
 
         /// <summary>Estimated duration of the service in minutes.</summary>

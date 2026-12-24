@@ -15,12 +15,10 @@ using System.IO;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Reloj canónico del taller. La zona es configurable por instalación porque la
-// aplicación puede desplegarse en otros países; América/Costa_Rica es el valor
-// por defecto de esta instalación. Si el identificador no existe, el arranque
-// falla en vez de caer silenciosamente a la hora del host.
+// Reloj canónico por defecto (zona configurada). El reloj efectivo de cada
+// petición/circuito (RelojTenant) usa la zona horaria del taller del usuario.
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<IReloj>(sp =>
+builder.Services.AddSingleton(sp =>
 {
     var configuration = sp.GetRequiredService<IConfiguration>();
     var idZona = configuration["ZonaHoraria"];
@@ -40,6 +38,8 @@ builder.Services.AddSingleton<IReloj>(sp =>
             "Use un identificador IANA, por ejemplo 'America/Costa_Rica'.", ex);
     }
 });
+builder.Services.AddScoped<ITallerContext, TallerContext>();
+builder.Services.AddScoped<IReloj, RelojTenant>();
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -57,11 +57,9 @@ if (!Directory.Exists(keysPath))
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
-var serverVersion = new MySqlServerVersion(new Version(8, 0, 41));
-
-builder.Services.AddDbContextFactory<MySQLDBContext>(
+builder.Services.AddDbContextFactory<MecanoDBContext>(
     DbContextOptions => {
-        DbContextOptions.UseMySql(connectionString, serverVersion)
+        DbContextOptions.UseNpgsql(connectionString)
             .LogTo(Console.WriteLine, LogLevel.Information);
             
         // Seguridad: Protegemos la exposición de datos sensibles sólo para desarrollo
@@ -70,7 +68,8 @@ builder.Services.AddDbContextFactory<MySQLDBContext>(
             DbContextOptions.EnableSensitiveDataLogging()
                             .EnableDetailedErrors();
         }
-    });
+    },
+    ServiceLifetime.Scoped);
 
 // 1. Configuración de Autenticación por Cookies
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -91,6 +90,9 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("Administrador", policy => policy.RequireRole(Roles.Administrador));
     options.AddPolicy("AdminGlobal", policy => 
         policy.RequireRole(Roles.Administrador).RequireClaim("EsAdminGlobal", "true"));
+    options.AddPolicy("GestionAdmins", policy => policy.RequireAssertion(ctx =>
+        ctx.User.IsInRole(Roles.Dueno)
+        || (ctx.User.IsInRole(Roles.Administrador) && ctx.User.HasClaim("EsAdminGlobal", "true"))));
 });
 
 // 3. Configuración de Blazor Auth
@@ -116,6 +118,7 @@ builder.Services.AddScoped<IComentarioService, ComentarioService>();
 builder.Services.AddScoped<IAuthServices, AuthServices>();
 builder.Services.AddScoped<IAdministradorService, AdministradorService>();
 builder.Services.AddScoped<IAuditoriaService, AuditoriaService>();
+builder.Services.AddScoped<ISucursalService, SucursalService>();
 
 builder.Services.AddScoped<DbSeeder>();
 

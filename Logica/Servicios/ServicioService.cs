@@ -14,19 +14,26 @@ namespace Mecano.Logica.Servicios;
 
 public class ServicioService : IServicioService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<ServicioService> _logger;
     private readonly IAuditoriaService _auditoria;
+    private readonly ITallerContext? _tallerContext;
 
     public ServicioService(
-        IDbContextFactory<MySQLDBContext> factory,
+        IDbContextFactory<MecanoDBContext> factory,
         ILogger<ServicioService> logger,
-        IAuditoriaService auditoria)
+        IAuditoriaService auditoria,
+        ITallerContext? tallerContext = null)
     {
         _factory = factory;
         _logger = logger;
         _auditoria = auditoria;
+        _tallerContext = tallerContext;
     }
+
+    private int TallerRequerido =>
+        _tallerContext?.TallerId
+        ?? throw new InvalidOperationException("La operación requiere una sesión de taller.");
 
     public async Task<List<Servicio>> ObtenerTodosActivosAsync()
     {
@@ -131,6 +138,7 @@ public class ServicioService : IServicioService
     public async Task<int> CrearAsync(CrearServicioDTO dto)
     {
         await using var context = await _factory.CreateDbContextAsync();
+        var tallerId = TallerRequerido;
 
         if (dto.CategoriaId.HasValue &&
             !await context.Categorias.AnyAsync(c => c.CategoriaId == dto.CategoriaId.Value))
@@ -147,6 +155,7 @@ public class ServicioService : IServicioService
 
         var nuevo = new Servicio
         {
+            TallerId = tallerId,
             Nombre = dto.Nombre.Trim(),
             Descripcion = dto.Descripcion?.Trim(),
             DuracionMinutos = dto.DuracionMinutos,
@@ -165,7 +174,8 @@ public class ServicioService : IServicioService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var servicio = await context.Servicio.FindAsync(dto.Id);
+        var servicio = await context.Servicio
+            .FirstOrDefaultAsync(s => s.ServicioId == dto.Id);
         if (servicio is null) return false;
 
         if (dto.CategoriaId.HasValue &&
@@ -210,7 +220,8 @@ public class ServicioService : IServicioService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var servicio = await context.Servicio.FindAsync(id);
+        var servicio = await context.Servicio
+            .FirstOrDefaultAsync(s => s.ServicioId == id);
         if (servicio is null) return false;
 
         // Soft delete: Cita has a Restrict FK on ServicioId, so we never remove the row.
@@ -224,7 +235,8 @@ public class ServicioService : IServicioService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var servicio = await context.Servicio.FindAsync(id);
+        var servicio = await context.Servicio
+            .FirstOrDefaultAsync(s => s.ServicioId == id);
         if (servicio is null) return false;
 
         servicio.Activo = true;

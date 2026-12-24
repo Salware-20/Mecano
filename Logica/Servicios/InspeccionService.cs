@@ -14,13 +14,13 @@ namespace Mecano.Logica.Servicios
 {
     public class InspeccionService : IInspeccionService
     {
-        private readonly IDbContextFactory<MySQLDBContext> _factory;
+        private readonly IDbContextFactory<MecanoDBContext> _factory;
         private readonly ILogger<InspeccionService> _logger;
         private readonly IAuditoriaService _auditoria;
         private readonly IReloj _reloj;
 
         public InspeccionService(
-            IDbContextFactory<MySQLDBContext> factory,
+            IDbContextFactory<MecanoDBContext> factory,
             ILogger<InspeccionService> logger,
             IAuditoriaService auditoria,
             IReloj reloj)
@@ -247,6 +247,7 @@ namespace Mecano.Logica.Servicios
                 {
                     inspeccion = new InspeccionVehicular
                     {
+                        TallerId = cita.TallerId,
                         CitaId = cita.CitaId,
                         FechaCreacion = ahora,
                         FechaActualizacion = ahora
@@ -256,6 +257,12 @@ namespace Mecano.Logica.Servicios
                 else
                 {
                     inspeccion.FechaActualizacion = ahora;
+                }
+
+                // Las marcas se validaron antes de cargar la cita; se sellan con su taller.
+                foreach (var marca in marcasValidas)
+                {
+                    marca.TallerId = cita.TallerId;
                 }
 
                 inspeccion.TipoCarroceria = modeloNormalizado;
@@ -309,6 +316,7 @@ namespace Mecano.Logica.Servicios
                     {
                         inspeccion.ItemsInterior.Add(new InspeccionInteriorItem
                         {
+                            TallerId = cita.TallerId,
                             Clave = itemDto.Clave,
                             Etiqueta = itemDto.Etiqueta,
                             Orden = i + 1,

@@ -23,7 +23,7 @@ namespace Mecano.Logica.Interfaces
         /// ninguna. Completa la identidad desde los claims cuando el llamador no la envía.
         /// </summary>
         Task AgregarEnContextoAsync(
-            MySQLDBContext context,
+            MecanoDBContext context,
             string tipoAccion,
             string entidadAfectada,
             string? entidadId,

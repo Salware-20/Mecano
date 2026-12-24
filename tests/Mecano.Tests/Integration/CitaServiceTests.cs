@@ -9,13 +9,13 @@ using Xunit;
 
 namespace Mecano.Tests.Integration;
 
-[Collection("MySQL")]
+[Collection("Postgres")]
 [Trait("Category", "Integration")]
 public class CitaServiceTests : IAsyncLifetime
 {
-    private readonly MySqlFixture _fixture;
+    private readonly PostgresFixture _fixture;
 
-    public CitaServiceTests(MySqlFixture fixture)
+    public CitaServiceTests(PostgresFixture fixture)
     {
         _fixture = fixture;
     }
@@ -371,6 +371,7 @@ public class CitaServiceTests : IAsyncLifetime
             ClienteId = _fixture.ClienteId,
             VehiculoId = _fixture.VehiculoId,
             ServicioId = servicioId,
+            SucursalId = _fixture.SucursalId,
             Fecha = fecha,
             HoraInicio = horaInicio,
             MecanicosIds = new List<int> { mecanicoId }
@@ -385,6 +386,8 @@ public class CitaServiceTests : IAsyncLifetime
         await using var context = _fixture.CreateContext();
         var cita = new Cita
         {
+            TallerId = _fixture.TallerId,
+            SucursalId = _fixture.SucursalId,
             ClienteId = _fixture.ClienteId,
             VehiculoId = _fixture.VehiculoId,
             ServicioId = _fixture.ServicioFrenosId,
@@ -396,7 +399,7 @@ public class CitaServiceTests : IAsyncLifetime
             FechaCreacion = DateTime.Now,
             CitaMecanicos = new List<CitaMecanico>
             {
-                new() { MecanicoId = mecanicoId }
+                new() { TallerId = _fixture.TallerId, MecanicoId = mecanicoId }
             }
         };
 

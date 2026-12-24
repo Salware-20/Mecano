@@ -12,5 +12,8 @@ namespace Mecano.Entidad.DTOs.Administrador
         public string? Telefono { get; set; }
         public bool Activo { get; set; }
         public bool EsAdminGlobal { get; set; }
+        public bool EsDueno { get; set; }
+        public int? TallerId { get; set; }
+        public string? TallerNombre { get; set; }
     }
 }

@@ -7,27 +7,35 @@ using Mecano.Entidad.Utilidades;
 using Mecano.Logica.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Mecano.Logica.Servicios;
 
 public class ClienteService : IClienteService
 {
-    private readonly IDbContextFactory<MySQLDBContext> _factory;
+    private readonly IDbContextFactory<MecanoDBContext> _factory;
     private readonly ILogger<ClienteService> _logger;
     private readonly IAuditoriaService _auditoria;
     private readonly IReloj _reloj;
+    private readonly ITallerContext? _tallerContext;
 
     public ClienteService(
-        IDbContextFactory<MySQLDBContext> factory,
+        IDbContextFactory<MecanoDBContext> factory,
         ILogger<ClienteService> logger,
         IAuditoriaService auditoria,
-        IReloj reloj)
+        IReloj reloj,
+        ITallerContext? tallerContext = null)
     {
         _factory   = factory;
         _logger    = logger;
         _auditoria = auditoria;
         _reloj     = reloj;
+        _tallerContext = tallerContext;
     }
+
+    private int TallerRequerido =>
+        _tallerContext?.TallerId
+        ?? throw new InvalidOperationException("La operación requiere una sesión de taller.");
 
     // ~~~ FILTRO COMPARTIDO ~~~
     private static IQueryable<Cliente> AplicarFiltro(IQueryable<Cliente> query, string? termino, FiltroActivo filtro, bool incluirIdentificacion)
@@ -50,9 +58,9 @@ public class ClienteService : IClienteService
         if (!incluirIdentificacion)
         {
             return query.Where(c =>
-                EF.Functions.Like(c.NombreCompleto, $"%{termino}%")
-                || c.Vehiculos.Any(v => EF.Functions.Like(v.Placa, $"%{termino}%")
-                    || (placaNormalizada.Length > 0 && EF.Functions.Like(v.Placa, $"%{placaNormalizada}%"))));
+                EF.Functions.ILike(c.NombreCompleto, $"%{termino}%")
+                || c.Vehiculos.Any(v => EF.Functions.ILike(v.Placa, $"%{termino}%")
+                    || (placaNormalizada.Length > 0 && EF.Functions.ILike(v.Placa, $"%{placaNormalizada}%"))));
         }
 
         var digitos = Formatos.SoloDigitos(termino);
@@ -63,11 +71,11 @@ public class ClienteService : IClienteService
         // que "1-0111" encuentre 101110111 y "ABC-123" encuentre ABC123.
         // El nombre no se normaliza: no es un campo numérico/alcanumérico canónico.
         return query.Where(c =>
-            EF.Functions.Like(c.NombreCompleto, $"%{termino}%")
-            || EF.Functions.Like(c.CedulaIdentidad, $"%{termino}%")
-            || (digitos.Length > 0 && EF.Functions.Like(c.CedulaIdentidad, $"%{digitos}%"))
-            || c.Vehiculos.Any(v => EF.Functions.Like(v.Placa, $"%{termino}%")
-                || (placaNormalizada.Length > 0 && EF.Functions.Like(v.Placa, $"%{placaNormalizada}%"))));
+            EF.Functions.ILike(c.NombreCompleto, $"%{termino}%")
+            || EF.Functions.ILike(c.CedulaIdentidad, $"%{termino}%")
+            || (digitos.Length > 0 && EF.Functions.ILike(c.CedulaIdentidad, $"%{digitos}%"))
+            || c.Vehiculos.Any(v => EF.Functions.ILike(v.Placa, $"%{termino}%")
+                || (placaNormalizada.Length > 0 && EF.Functions.ILike(v.Placa, $"%{placaNormalizada}%"))));
     }
 
     /// <summary>
@@ -182,6 +190,7 @@ public class ClienteService : IClienteService
     public async Task<int> CrearAsync(CrearClienteDTO dto)
     {
         await using var context = await _factory.CreateDbContextAsync();
+        var tallerId = TallerRequerido;
 
         // Normalizar y validar ANTES de tocar la base: el chequeo de duplicado y el guardado
         // deben operar sobre la misma forma del valor que realmente se persiste.
@@ -207,6 +216,7 @@ public class ClienteService : IClienteService
 
         var nuevo = new Cliente
         {
+            TallerId = tallerId,
             CedulaIdentidad = cedula,
             TipoIdentificacion = dto.TipoIdentificacion,
             NombreCompleto = dto.NombreCompleto.Trim(),
@@ -227,7 +237,8 @@ public class ClienteService : IClienteService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var cliente = await context.Cliente.FindAsync(dto.Id);
+        var cliente = await context.Cliente
+            .FirstOrDefaultAsync(c => c.ClienteId == dto.Id);
         if (cliente is null) return false;
 
         var (cedula, telefono) = NormalizarYValidar(dto.CedulaIdentidad, dto.Telefono, dto.TipoIdentificacion);
@@ -266,7 +277,8 @@ public class ClienteService : IClienteService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var cliente = await context.Cliente.FindAsync(id);
+        var cliente = await context.Cliente
+            .FirstOrDefaultAsync(c => c.ClienteId == id);
         if (cliente is null) return false;
 
         // Soft delete en cascada: todos los vehículos activos del cliente pasan a inactivos
@@ -288,7 +300,8 @@ public class ClienteService : IClienteService
     {
         await using var context = await _factory.CreateDbContextAsync();
 
-        var cliente = await context.Cliente.FindAsync(id);
+        var cliente = await context.Cliente
+            .FirstOrDefaultAsync(c => c.ClienteId == id);
         if (cliente is null) return false;
 
         // Reactivación en cascada: TODOS los vehículos del cliente (activos e inactivos)

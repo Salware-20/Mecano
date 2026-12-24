@@ -17,6 +17,12 @@ namespace Mecano.Entidad.Clases
     public class Cita
     {
         public int CitaId { get; set; }
+
+        public int TallerId { get; set; }
+
+        /// <summary>Sucursal donde se atiende la cita. Obligatoria; por defecto la principal.</summary>
+        public int SucursalId { get; set; }
+        public Sucursal Sucursal { get; set; } = null!;
         
         public int ClienteId { get; set; }
         public Cliente Cliente { get; set; } = null!;
@@ -32,7 +38,7 @@ namespace Mecano.Entidad.Clases
         /// cambia <see cref="Servicio.Precio"/>; solo se actualiza si la cita cambia
         /// de servicio. Es la base del reporte financiero.
         /// </summary>
-        [Column(TypeName = "decimal(10,2)")]
+        [Column(TypeName = "numeric(10,2)")]
         public decimal PrecioAcordado { get; set; }
 
         // Relación N:M: una cita puede tener varios mecánicos de la misma especialidad.

@@ -4,8 +4,11 @@ namespace Mecano.Entidad.DTOs
         int id,
         string email,
         string nombre,
-        string rol, // Mecanico o Administrador
-        bool esAdminGlobal = false
+        string rol, // Mecanico, Administrador o Dueño
+        bool esAdminGlobal = false,
+        int? tallerId = null,
+        string? zonaHoraria = null,
+        bool esDueno = false
     )
     {
         public int Id => id;
@@ -13,5 +16,8 @@ namespace Mecano.Entidad.DTOs
         public string Nombre => nombre;
         public string Rol => rol;
         public bool EsAdminGlobal => esAdminGlobal;
+        public int? TallerId => tallerId;
+        public string? ZonaHoraria => zonaHoraria;
+        public bool EsDueno => esDueno;
     }
 }

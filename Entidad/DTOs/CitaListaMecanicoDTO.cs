@@ -19,6 +19,9 @@ namespace Mecano.Entidad.DTOs
         public TimeOnly HoraFin { get; set; }
         public EstadoCita Estado { get; set; }
 
+        public int SucursalId { get; set; }
+        public string? SucursalNombre { get; set; }
+
         // El cliente de la cita: solo el nombre (el mecánico nunca ve cédula,
         // teléfono ni correo del cliente).
         public int ClienteId { get; set; }
