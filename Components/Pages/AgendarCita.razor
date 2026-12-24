@@ -1,15 +1,17 @@
 @page "/agendar"
-@attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Administrador)]
+@attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Gestion)]
 @rendermode InteractiveServer
 @implements IDisposable
 @using System.Globalization
 @using Mecano.Entidad.Constantes
+@using Mecano.Entidad.DTOs.Sucursal
 @using MecanicoDTO = Mecano.Entidad.DTOs.Mecanico.MecanicoDTO
 @inject IClienteService ClienteService
 @inject IVehiculoService VehiculoService
 @inject IServicioService ServicioService
 @inject IMecanicoService MecanicoService
 @inject ICitaService CitaService
+@inject ISucursalService SucursalService
 @inject INotificationService NotificationService
 @inject NavigationManager Nav
 @inject IReloj Reloj
@@ -290,6 +292,18 @@
                     }
 
                     <div class="row g-3">
+                        @if (sucursalesActivas.Count > 1)
+                        {
+                            <div class="col-12">
+                                <label class="form-label" for="sucursal">Sucursal</label>
+                                <select id="sucursal" class="form-select" value="@sucursalSeleccionadaId" @onchange="OnSucursalChanged">
+                                    @foreach (var s in sucursalesActivas)
+                                    {
+                                        <option value="@s.SucursalId">@s.Nombre @(s.EsPrincipal ? "(Principal)" : "")</option>
+                                    }
+                                </select>
+                            </div>
+                        }
                         <div class="col-12">
                             <label class="form-label mb-1">
                                 Mecánicos
@@ -453,6 +467,8 @@
     private List<Vehiculo>? vehiculosCliente;
     private List<Servicio>? serviciosActivos;
     private List<Servicio> serviciosDelMecanico = new();
+    private List<SucursalDTO> sucursalesActivas = new();
+    private int? sucursalSeleccionadaId;
 
     private AgendarCitaDTO citaDto = new();
 
@@ -465,6 +481,7 @@
 
         semanaInicio = LunesDe(hoy);
         serviciosActivos = await ServicioService.ObtenerTodosActivosAsync();
+        await CargarSucursales();
         await CargarTablero();
 
         if (ClienteIdInicial is > 0)
@@ -721,7 +738,8 @@
         {
             ClienteId = selectedCliente.ClienteId,
             Fecha = selectedFecha,
-            HoraInicio = selHora
+            HoraInicio = selHora,
+            SucursalId = sucursalSeleccionadaId
         };
 
         vehiculosCliente = await VehiculoService.ObtenerPorClienteAsync(selectedCliente.ClienteId);
@@ -745,6 +763,22 @@
             {
                 selectedHoraFin = ServicioService.CalcularHoraFin(h, selectedServicio.DuracionMinutos);
             }
+        }
+    }
+
+    private async Task CargarSucursales()
+    {
+        sucursalesActivas = await SucursalService.ListarActivasAsync();
+        sucursalSeleccionadaId = sucursalesActivas.FirstOrDefault(s => s.EsPrincipal)?.SucursalId
+            ?? sucursalesActivas.FirstOrDefault()?.SucursalId;
+    }
+
+    private void OnSucursalChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id) && id > 0)
+        {
+            sucursalSeleccionadaId = id;
+            citaDto.SucursalId = id;
         }
     }
 
@@ -864,6 +898,11 @@
             modalError = "Seleccione al menos un mecánico.";
             return;
         }
+        if (sucursalesActivas.Count > 1 && sucursalSeleccionadaId is null)
+        {
+            modalError = "Seleccione una sucursal.";
+            return;
+        }
         if (!HoraHabilitada(selHora))
         {
             modalError = "El horario seleccionado ya no está disponible.";
@@ -882,6 +921,7 @@
         citaDto.HoraInicio = selHora;
         citaDto.ServicioId = selectedServicio.ServicioId;
         citaDto.MecanicosIds = selMecanicosIds.ToList();
+        citaDto.SucursalId = sucursalSeleccionadaId;
 
         isSubmitting = true;
         try
@@ -892,6 +932,7 @@
             await NotificationService.NotificarCitaAgendadaAsync(nuevaCita);
 
             CloseModal();
+            await CargarSucursales();
             await CargarTablero();
         }
         catch (Exception ex) when (ex.GetType().Name == "AppointmentOverlapException")

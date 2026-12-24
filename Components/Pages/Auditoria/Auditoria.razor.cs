@@ -27,11 +27,7 @@ public partial class Auditoria : ComponentBase
     private bool cargando = true;
     private string? mensajeExito;
     private string? mensajeError;
-    //private string? correoOwner;
-
-    // Correo oculto para el usuario
-
-    private string correoOwner = "maringusman11@gmail.com";
+    private string? correoOwner;
 
     private bool tieneCorreoOwner => !string.IsNullOrWhiteSpace(correoOwner);
 
@@ -44,8 +40,7 @@ public partial class Auditoria : ComponentBase
 
     protected override async Task OnInitializedAsync()
     {
-        // Linea comentada para no sustituir el funcionamiento original
-        //correoOwner = await AuditoriaService.ObtenerCorreoOwnerAsync();
+        correoOwner = await AuditoriaService.ObtenerCorreoOwnerAsync();
         await CargarLogsAsync();
     }
 
@@ -129,7 +124,7 @@ public partial class Auditoria : ComponentBase
     {
         if (string.IsNullOrWhiteSpace(correoOwner))
         {
-            mensajeError = "El Admin Global no tiene correo de notificaciones configurado.";
+            mensajeError = "El dueño del taller no tiene correo de notificaciones configurado.";
             return;
         }
 

@@ -19,16 +19,23 @@ namespace Mecano.Logica.Servicios
         private readonly IDbContextFactory<MecanoDBContext> _factory;
         private readonly ILogger<RepuestoService> _logger;
         private readonly IAuditoriaService _auditoria;
+        private readonly ITallerContext? _tallerContext;
 
         public RepuestoService(
             IDbContextFactory<MecanoDBContext> factory,
             ILogger<RepuestoService> logger,
-            IAuditoriaService auditoria)
+            IAuditoriaService auditoria,
+            ITallerContext? tallerContext = null)
         {
             _factory = factory;
             _logger = logger;
             _auditoria = auditoria;
+            _tallerContext = tallerContext;
         }
+
+        private int TallerRequerido =>
+            _tallerContext?.TallerId
+            ?? throw new InvalidOperationException("La operación requiere una sesión de taller.");
 
         public async Task<List<RepuestoDTO>> ObtenerTodosAsync(
             FiltroActivo filtro = FiltroActivo.Activos,
@@ -121,6 +128,7 @@ namespace Mecano.Logica.Servicios
         public async Task<int> CrearAsync(CrearRepuestoDTO dto)
         {
             await using var context = await _factory.CreateDbContextAsync();
+            var tallerId = TallerRequerido;
 
             var nombre = dto.Nombre?.Trim() ?? string.Empty;
             var codigo = NormalizarCodigo(dto.Codigo);
@@ -134,6 +142,7 @@ namespace Mecano.Logica.Servicios
 
             var nuevo = new Repuesto
             {
+                TallerId = tallerId,
                 Nombre = nombre,
                 Codigo = codigo,
                 Descripcion = string.IsNullOrWhiteSpace(dto.Descripcion) ? null : dto.Descripcion.Trim(),
@@ -164,7 +173,8 @@ namespace Mecano.Logica.Servicios
         {
             await using var context = await _factory.CreateDbContextAsync();
 
-            var repuesto = await context.Repuesto.FindAsync(dto.Id);
+            var repuesto = await context.Repuesto
+                .FirstOrDefaultAsync(r => r.RepuestoId == dto.Id);
             if (repuesto is null)
                 return false;
 
@@ -209,7 +219,8 @@ namespace Mecano.Logica.Servicios
         {
             await using var context = await _factory.CreateDbContextAsync();
 
-            var repuesto = await context.Repuesto.FindAsync(id);
+            var repuesto = await context.Repuesto
+                .FirstOrDefaultAsync(r => r.RepuestoId == id);
             if (repuesto is null)
                 return false;
 
@@ -233,7 +244,8 @@ namespace Mecano.Logica.Servicios
         {
             await using var context = await _factory.CreateDbContextAsync();
 
-            var repuesto = await context.Repuesto.FindAsync(id);
+            var repuesto = await context.Repuesto
+                .FirstOrDefaultAsync(r => r.RepuestoId == id);
             if (repuesto is null)
                 return false;
 

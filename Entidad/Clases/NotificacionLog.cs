@@ -9,6 +9,8 @@ namespace Mecano.Entidad.Clases
     {
         public int NotificacionLogId { get; set; }
 
+        public int TallerId { get; set; }
+
         // Foreign key to Cita
         public int CitaId { get; set; }
         public Cita? Cita { get; set; }

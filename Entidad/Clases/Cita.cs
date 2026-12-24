@@ -17,6 +17,12 @@ namespace Mecano.Entidad.Clases
     public class Cita
     {
         public int CitaId { get; set; }
+
+        public int TallerId { get; set; }
+
+        /// <summary>Sucursal donde se atiende la cita. Obligatoria; por defecto la principal.</summary>
+        public int SucursalId { get; set; }
+        public Sucursal Sucursal { get; set; } = null!;
         
         public int ClienteId { get; set; }
         public Cliente Cliente { get; set; } = null!;

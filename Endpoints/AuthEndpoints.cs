@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Mecano.Entidad.Constantes;
 using Mecano.Entidad.DTOs;
 using Mecano.Logica.Excepciones;
 using Mecano.Logica.Interfaces;
@@ -51,6 +52,16 @@ namespace Mecano.Endpoints
                     if (user.esAdminGlobal)
                     {
                         claims.Add(new Claim("EsAdminGlobal", "true"));
+                    }
+
+                    if (user.TallerId is int tallerId)
+                    {
+                        claims.Add(new Claim(ClaimsApp.TallerId, tallerId.ToString()));
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(user.ZonaHoraria))
+                    {
+                        claims.Add(new Claim(ClaimsApp.ZonaHoraria, user.ZonaHoraria!));
                     }
 
                     var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);

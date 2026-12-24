@@ -65,7 +65,7 @@ namespace Mecano.Logica.Servicios
                 var cita = await context.Cita
                     .AsNoTracking()
                     .Where(c => c.CitaId == citaId)
-                    .Select(c => new { c.Estado })
+                    .Select(c => new { c.Estado, c.TallerId })
                     .FirstOrDefaultAsync();
 
                 if (cita is null)
@@ -82,6 +82,9 @@ namespace Mecano.Logica.Servicios
 
                 if (!repuesto.Activo)
                     throw new InvalidOperationException($"El repuesto «{repuesto.Nombre}» está desactivado.");
+
+                if (repuesto.TallerId != cita.TallerId)
+                    throw new InvalidOperationException("El repuesto no pertenece al mismo taller de la cita.");
 
                 var existente = await context.CitaRepuesto
                     .FirstOrDefaultAsync(cr => cr.CitaId == citaId && cr.RepuestoId == dto.RepuestoId);
@@ -111,6 +114,7 @@ namespace Mecano.Logica.Servicios
 
                 var linea = new CitaRepuesto
                 {
+                    TallerId = cita.TallerId,
                     CitaId = citaId,
                     RepuestoId = repuesto.RepuestoId,
                     Cantidad = dto.Cantidad,

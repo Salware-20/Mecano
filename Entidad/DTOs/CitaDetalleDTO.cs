@@ -22,6 +22,11 @@ namespace Mecano.Entidad.DTOs
         public DateTime FechaCreacion { get; set; }
         public string? NotasAdmin { get; set; }
 
+        // Sucursal donde se atiende la cita
+        public int SucursalId { get; set; }
+        public string? SucursalNombre { get; set; }
+        public bool SucursalActiva { get; set; }
+
         // Cliente
         public int ClienteId { get; set; }
         public string? ClienteNombre { get; set; }

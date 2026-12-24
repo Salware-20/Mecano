@@ -11,6 +11,7 @@ namespace Mecano.Entidad.DTOs
         public DateTime? Desde { get; set; }
         public DateTime? Hasta { get; set; }
         public int? MecanicoId { get; set; }
+        public int? SucursalId { get; set; }
         public EstadoCita? Estado { get; set; }
 
         /// <summary>Texto libre: nombre del cliente o placa del vehículo.</summary>

@@ -47,24 +47,35 @@ namespace Mecano.Logica.Servicios
             var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<MecanoDBContext>>();
             using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-            // Buscamos en Administradores primero
+            // Ignoramos los query filters de taller: la revalidación debe encontrar la
+            // cuenta por id aunque el ámbito no tenga claims resueltos.
             var admin = await db.Administradors
+                .IgnoreQueryFilters()
                 .AsNoTracking()
+                .Include(a => a.Taller)
                 .FirstOrDefaultAsync(a => a.AdministradorId == userId, cancellationToken);
             
             if (admin is not null) 
             {
-                return admin.Activo;
+                if (!admin.Activo) return false;
+                if (admin.EsAdminGlobal) return true;
+                return admin.Taller is not null && admin.Taller.Activo;
             }
 
             // Si no es admin, buscamos en Mecanicos
             var mecanico = await db.Mecanico
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(m => m.MecanicoId == userId, cancellationToken);
             
             if (mecanico is not null) 
             {
-                return mecanico.Activo;
+                if (!mecanico.Activo) return false;
+                var taller = await db.Talleres
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(t => t.TallerId == mecanico.TallerId, cancellationToken);
+                return taller is not null && taller.Activo;
             }
 
             // Retorna false SOLO si fue eliminado o desactivado

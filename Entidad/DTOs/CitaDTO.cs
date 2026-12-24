@@ -19,6 +19,9 @@ namespace Mecano.Entidad.DTOs
         public TimeOnly HoraFin { get; set; }
         public EstadoCita Estado { get; set; }
 
+        public int SucursalId { get; set; }
+        public string? SucursalNombre { get; set; }
+
         public int ClienteId { get; set; }
         public string? ClienteNombre { get; set; }
         public bool ClienteActivo { get; set; }

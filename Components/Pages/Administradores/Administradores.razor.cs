@@ -38,6 +38,7 @@ public partial class Administradores : ComponentBase
     private AdministradorListaDTO? adminAReactivar;
 
     private int adminActualId;
+    private bool puedeCrearAdmin;
 
     protected override async Task OnInitializedAsync()
     {
@@ -50,6 +51,9 @@ public partial class Administradores : ComponentBase
             {
                 adminActualId = id;
             }
+
+            // Solo el personal con taller propio puede crear administradores de taller.
+            puedeCrearAdmin = int.TryParse(user.FindFirst(ClaimsApp.TallerId)?.Value, out var tallerId) && tallerId > 0;
         }
 
         await CargarAdministradores();
@@ -184,7 +188,7 @@ public partial class Administradores : ComponentBase
 
     private void ConfirmarDesactivar(AdministradorListaDTO admin)
     {
-        if (admin.EsAdminGlobal || admin.AdministradorId == adminActualId) return;
+        if (admin.EsAdminGlobal || admin.EsDueno || admin.AdministradorId == adminActualId) return;
         adminADesactivar = admin;
     }
 
@@ -219,7 +223,7 @@ public partial class Administradores : ComponentBase
 
     private void ConfirmarReactivar(AdministradorListaDTO admin)
     {
-        if (admin.EsAdminGlobal) return;
+        if (admin.EsAdminGlobal || admin.EsDueno) return;
         adminAReactivar = admin;
     }
 
@@ -253,7 +257,7 @@ public partial class Administradores : ComponentBase
     }
     private void ConfirmarEliminar(AdministradorListaDTO admin)
     {
-        if (admin.EsAdminGlobal || admin.AdministradorId == adminActualId) return;
+        if (admin.EsAdminGlobal || admin.EsDueno || admin.AdministradorId == adminActualId) return;
         adminAEliminar = admin;
     }
 

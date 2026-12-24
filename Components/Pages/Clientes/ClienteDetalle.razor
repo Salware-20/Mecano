@@ -3,7 +3,7 @@
 @using System.Globalization
 @page "/clientes/{Id:int}"
 @rendermode InteractiveServer
-@attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Administrador + "," + Mecano.Entidad.Constantes.Roles.Mecanico)]
+@attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Gestion + "," + Mecano.Entidad.Constantes.Roles.Mecanico)]
 @inject IClienteService ClienteService
 @inject IVehiculoService VehiculoService
 @inject ICitaService CitaService

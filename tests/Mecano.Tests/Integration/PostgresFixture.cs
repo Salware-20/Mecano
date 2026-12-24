@@ -33,6 +33,8 @@ public sealed class PostgresFixture : IAsyncLifetime
     public int MecanicoMotorId { get; private set; }
     public int ClienteId { get; private set; }
     public int VehiculoId { get; private set; }
+    public int TallerId { get; private set; }
+    public int SucursalId { get; private set; }
 
     public async Task InitializeAsync()
     {
@@ -89,8 +91,31 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     private async Task SeedAsync(MecanoDBContext context)
     {
-        var frenos = new Categoria { Nombre = "Frenos", Descripcion = "Sistema de frenos" };
-        var motor = new Categoria { Nombre = "Motor", Descripcion = "Sistema de motor" };
+        var taller = new Taller
+        {
+            Nombre = "Taller Pruebas",
+            ZonaHoraria = "America/Costa_Rica",
+            Activo = true,
+            FechaCreacion = DateTime.Now
+        };
+        context.Talleres.Add(taller);
+        await context.SaveChangesAsync();
+        TallerId = taller.TallerId;
+
+        var sucursal = new Sucursal
+        {
+            TallerId = taller.TallerId,
+            Nombre = "Sucursal Principal",
+            EsPrincipal = true,
+            Activa = true,
+            FechaCreacion = DateTime.Now
+        };
+        context.Sucursales.Add(sucursal);
+        await context.SaveChangesAsync();
+        SucursalId = sucursal.SucursalId;
+
+        var frenos = new Categoria { TallerId = taller.TallerId, Nombre = "Frenos", Descripcion = "Sistema de frenos" };
+        var motor = new Categoria { TallerId = taller.TallerId, Nombre = "Motor", Descripcion = "Sistema de motor" };
         context.Categorias.AddRange(frenos, motor);
         await context.SaveChangesAsync();
 
@@ -99,6 +124,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         var servicioFrenos = new Servicio
         {
+            TallerId = taller.TallerId,
             Nombre = "Cambio de pastillas",
             Precio = 25000,
             DuracionMinutos = 60,
@@ -107,6 +133,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         };
         var servicioMotor = new Servicio
         {
+            TallerId = taller.TallerId,
             Nombre = "Alineación",
             Precio = 30000,
             DuracionMinutos = 60,
@@ -115,6 +142,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         };
         var servicioInactivo = new Servicio
         {
+            TallerId = taller.TallerId,
             Nombre = "Servicio descontinuado",
             Precio = 10000,
             DuracionMinutos = 30,
@@ -131,6 +159,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         var hash = PasswordHasher.Hash("Mecanico123*");
         var carlos = new Mecanico
         {
+            TallerId = taller.TallerId,
             Nombre = "Carlos Pruebas",
             Email = "carlos.pruebas@mecano.cr",
             HashPassword = hash,
@@ -140,6 +169,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         };
         var pedro = new Mecanico
         {
+            TallerId = taller.TallerId,
             Nombre = "Pedro Inactivo",
             Email = "pedro.pruebas@mecano.cr",
             HashPassword = hash,
@@ -150,6 +180,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         };
         var maria = new Mecanico
         {
+            TallerId = taller.TallerId,
             Nombre = "María Pruebas",
             Email = "maria.pruebas@mecano.cr",
             HashPassword = hash,
@@ -166,6 +197,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         var cliente = new Cliente
         {
+            TallerId = taller.TallerId,
             CedulaIdentidad = "101110111",
             TipoIdentificacion = TipoIdentificacion.Nacional,
             NombreCompleto = "Cliente de Pruebas",
@@ -180,6 +212,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         var vehiculo = new Vehiculo
         {
+            TallerId = taller.TallerId,
             ClienteId = cliente.ClienteId,
             Placa = "ABC123",
             Marca = "Toyota",

@@ -1,6 +1,6 @@
 @page "/categorias/{Id:int}"
 @rendermode InteractiveServer
-@attribute [Authorize(Roles = "Administrador")]
+@attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Gestion)]
 @using Mecano.Entidad.Constantes
 @inject ICategoriaService CategoriaService
 @inject IServicioService ServicioService

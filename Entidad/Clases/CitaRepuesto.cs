@@ -12,6 +12,8 @@ namespace Mecano.Entidad.Clases
     {
         public int CitaRepuestoId { get; set; }
 
+        public int TallerId { get; set; }
+
         public int CitaId { get; set; }
         public Cita Cita { get; set; } = null!;
 

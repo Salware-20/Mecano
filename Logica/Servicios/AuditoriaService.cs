@@ -20,17 +20,20 @@ namespace Mecano.Logica.Servicios
         private readonly AuthenticationStateProvider _authStateProvider;
         private readonly ILogger<AuditoriaService> _logger;
         private readonly IReloj _reloj;
+        private readonly ITallerContext? _tallerContext;
 
         public AuditoriaService(
             IDbContextFactory<MecanoDBContext> factory,
             AuthenticationStateProvider authStateProvider,
             ILogger<AuditoriaService> logger,
-            IReloj reloj)
+            IReloj reloj,
+            ITallerContext? tallerContext = null)
         {
             _factory = factory;
             _authStateProvider = authStateProvider;
             _logger = logger;
             _reloj = reloj;
+            _tallerContext = tallerContext;
         }
 
         /// <summary>
@@ -88,6 +91,7 @@ namespace Mecano.Logica.Servicios
             context.AuditoriaLogs.Add(new AuditoriaLog
             {
                 FechaHora       = _reloj.Ahora,
+                TallerId        = _tallerContext?.TallerId,
                 TipoAccion      = tipoAccion,
                 UsuarioId       = usuarioId,
                 UsuarioNombre   = usuarioNombre,
@@ -197,18 +201,33 @@ namespace Mecano.Logica.Servicios
         }
 
         /// <summary>
-        /// Devuelve el <c>CorreoNotificaciones</c> del Administrador Global, o <c>null</c>
-        /// si no está configurado. Lo usa la página /auditoria para construir el mailto:.
+        /// Devuelve el <c>CorreoNotificaciones</c> del dueño del taller actual (o del
+        /// Administrador Global si no hay taller en contexto), o <c>null</c> si no está
+        /// configurado. Lo usa la página /auditoria para construir el mailto:.
         /// </summary>
         public async Task<string?> ObtenerCorreoOwnerAsync()
         {
             await using var context = await _factory.CreateDbContextAsync();
 
-            var correo = await context.Administradors
-                .AsNoTracking()
-                .Where(a => a.EsAdminGlobal && !string.IsNullOrWhiteSpace(a.CorreoNotificaciones))
-                .Select(a => a.CorreoNotificaciones)
-                .FirstOrDefaultAsync();
+            string? correo;
+            if (_tallerContext?.TallerId is int tallerId)
+            {
+                correo = await context.Administradors
+                    .AsNoTracking()
+                    .Where(a => a.TallerId == tallerId
+                        && a.EsDueno
+                        && !string.IsNullOrWhiteSpace(a.CorreoNotificaciones))
+                    .Select(a => a.CorreoNotificaciones)
+                    .FirstOrDefaultAsync();
+            }
+            else
+            {
+                correo = await context.Administradors
+                    .AsNoTracking()
+                    .Where(a => a.EsAdminGlobal && !string.IsNullOrWhiteSpace(a.CorreoNotificaciones))
+                    .Select(a => a.CorreoNotificaciones)
+                    .FirstOrDefaultAsync();
+            }
 
             return string.IsNullOrWhiteSpace(correo) ? null : correo.Trim();
         }

@@ -47,6 +47,7 @@ public class NotificationService : INotificationService
 
         var log = new NotificacionLog
         {
+            TallerId = cita.TallerId,
             CitaId = cita.CitaId,
             DestinatarioCorreo = destinatarioCorreo,
             Asunto = asunto,

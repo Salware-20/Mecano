@@ -1,6 +1,6 @@
 @page "/perfil"
 @rendermode InteractiveServer
-@attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Administrador + "," + Mecano.Entidad.Constantes.Roles.Mecanico)]
+@attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Gestion + "," + Mecano.Entidad.Constantes.Roles.Mecanico)]
 @using Mecano.Entidad.DTOs.Perfil
 @inject IAdministradorService AdministradorService
 @inject IMecanicoService MecanicoService

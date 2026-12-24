@@ -49,6 +49,9 @@ namespace Mecano.Data.Migrations
                     b.Property<bool>("EsAdminGlobal")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EsDueno")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("HashPassword")
                         .IsRequired()
                         .HasColumnType("text");
@@ -58,6 +61,9 @@ namespace Mecano.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<int?>("TallerId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Telefono")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -66,6 +72,8 @@ namespace Mecano.Data.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("AdministradorId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("Administradors");
                 });
@@ -94,6 +102,9 @@ namespace Mecano.Data.Migrations
                     b.Property<DateTime>("FechaHora")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<int?>("TallerId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("TipoAccion")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -114,6 +125,8 @@ namespace Mecano.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FechaHora");
+
+                    b.HasIndex("TallerId");
 
                     b.HasIndex("EntidadAfectada", "EntidadId");
 
@@ -136,7 +149,12 @@ namespace Mecano.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.HasKey("CategoriaId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("Categorias");
                 });
@@ -177,6 +195,12 @@ namespace Mecano.Data.Migrations
                     b.Property<int>("ServicioId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("SucursalId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("VehiculoId")
                         .HasColumnType("integer");
 
@@ -186,9 +210,13 @@ namespace Mecano.Data.Migrations
 
                     b.HasIndex("ServicioId");
 
+                    b.HasIndex("SucursalId");
+
                     b.HasIndex("VehiculoId");
 
-                    b.HasIndex("Fecha", "Estado");
+                    b.HasIndex("TallerId", "SucursalId");
+
+                    b.HasIndex("TallerId", "Fecha", "Estado");
 
                     b.ToTable("Cita");
                 });
@@ -201,9 +229,14 @@ namespace Mecano.Data.Migrations
                     b.Property<int>("MecanicoId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.HasKey("CitaId", "MecanicoId");
 
                     b.HasIndex("MecanicoId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("CitaMecanico");
                 });
@@ -241,9 +274,14 @@ namespace Mecano.Data.Migrations
                     b.Property<int>("RepuestoId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.HasKey("CitaRepuestoId");
 
                     b.HasIndex("RepuestoId");
+
+                    b.HasIndex("TallerId");
 
                     b.HasIndex("CitaId", "RepuestoId")
                         .IsUnique();
@@ -283,6 +321,9 @@ namespace Mecano.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Telefono")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -292,7 +333,7 @@ namespace Mecano.Data.Migrations
 
                     b.HasKey("ClienteId");
 
-                    b.HasIndex("CedulaIdentidad", "TipoIdentificacion")
+                    b.HasIndex("TallerId", "CedulaIdentidad", "TipoIdentificacion")
                         .IsUnique();
 
                     b.ToTable("Cliente");
@@ -323,6 +364,9 @@ namespace Mecano.Data.Migrations
                     b.Property<DateTime>("FechaHora")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Texto")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -331,6 +375,8 @@ namespace Mecano.Data.Migrations
                     b.HasKey("ComentarioId");
 
                     b.HasIndex("ClienteId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("Comentario");
                 });
@@ -366,7 +412,12 @@ namespace Mecano.Data.Migrations
                     b.Property<int>("Orden")
                         .HasColumnType("integer");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.HasKey("InspeccionInteriorItemId");
+
+                    b.HasIndex("TallerId");
 
                     b.HasIndex("InspeccionVehicularId", "Clave")
                         .IsUnique();
@@ -413,6 +464,9 @@ namespace Mecano.Data.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("Tamano")
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)");
@@ -425,6 +479,8 @@ namespace Mecano.Data.Migrations
                     b.HasKey("InspeccionMarcaId");
 
                     b.HasIndex("InspeccionVehicularId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("InspeccionMarcas");
                 });
@@ -460,6 +516,9 @@ namespace Mecano.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("TipoCarroceria")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -469,6 +528,8 @@ namespace Mecano.Data.Migrations
 
                     b.HasIndex("CitaId")
                         .IsUnique();
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("InspeccionesVehiculares");
                 });
@@ -509,6 +570,9 @@ namespace Mecano.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Telefono")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -519,6 +583,8 @@ namespace Mecano.Data.Migrations
                     b.HasKey("MecanicoId");
 
                     b.HasIndex("EspecialidadId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("Mecanico");
                 });
@@ -554,9 +620,14 @@ namespace Mecano.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.HasKey("NotificacionLogId");
 
                     b.HasIndex("CitaId");
+
+                    b.HasIndex("TallerId");
 
                     b.ToTable("NotificacionLog");
                 });
@@ -605,11 +676,14 @@ namespace Mecano.Data.Migrations
                     b.Property<int>("StockMinimo")
                         .HasColumnType("integer");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.HasKey("RepuestoId");
 
                     b.HasIndex("Activo");
 
-                    b.HasIndex("Codigo")
+                    b.HasIndex("TallerId", "Codigo")
                         .IsUnique();
 
                     b.ToTable("Repuesto");
@@ -644,11 +718,85 @@ namespace Mecano.Data.Migrations
                     b.Property<decimal>("Precio")
                         .HasColumnType("numeric(10,2)");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.HasKey("ServicioId");
 
                     b.HasIndex("CategoriaId");
 
+                    b.HasIndex("TallerId");
+
                     b.ToTable("Servicio");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Sucursal", b =>
+                {
+                    b.Property<int>("SucursalId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("SucursalId"));
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Direccion")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("EsPrincipal")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("SucursalId");
+
+                    b.HasIndex("TallerId", "Activa");
+
+                    b.ToTable("Sucursales");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Taller", b =>
+                {
+                    b.Property<int>("TallerId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("TallerId"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("ZonaHoraria")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("TallerId");
+
+                    b.ToTable("Talleres");
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Vehiculo", b =>
@@ -694,14 +842,44 @@ namespace Mecano.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int>("TallerId")
+                        .HasColumnType("integer");
+
                     b.HasKey("VehiculoId");
 
                     b.HasIndex("ClienteId");
 
-                    b.HasIndex("Placa")
+                    b.HasIndex("TallerId", "Placa")
                         .IsUnique();
 
                     b.ToTable("Vehiculo");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Administrador", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", "Taller")
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Taller");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.AuditoriaLog", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Categoria", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Cita", b =>
@@ -718,6 +896,18 @@ namespace Mecano.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Mecano.Entidad.Clases.Sucursal", "Sucursal")
+                        .WithMany()
+                        .HasForeignKey("SucursalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Mecano.Entidad.Clases.Vehiculo", "Vehiculo")
                         .WithMany("Citas")
                         .HasForeignKey("VehiculoId")
@@ -727,6 +917,8 @@ namespace Mecano.Data.Migrations
                     b.Navigation("Cliente");
 
                     b.Navigation("Servicio");
+
+                    b.Navigation("Sucursal");
 
                     b.Navigation("Vehiculo");
                 });
@@ -742,6 +934,12 @@ namespace Mecano.Data.Migrations
                     b.HasOne("Mecano.Entidad.Clases.Mecanico", "Mecanico")
                         .WithMany("CitaMecanicos")
                         .HasForeignKey("MecanicoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -764,9 +962,24 @@ namespace Mecano.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Cita");
 
                     b.Navigation("Repuesto");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Cliente", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Comentario", b =>
@@ -775,6 +988,12 @@ namespace Mecano.Data.Migrations
                         .WithMany("Comentarios")
                         .HasForeignKey("ClienteId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Cliente");
@@ -788,6 +1007,12 @@ namespace Mecano.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("InspeccionVehicular");
                 });
 
@@ -797,6 +1022,12 @@ namespace Mecano.Data.Migrations
                         .WithMany("Marcas")
                         .HasForeignKey("InspeccionVehicularId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("InspeccionVehicular");
@@ -810,6 +1041,12 @@ namespace Mecano.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Cita");
                 });
 
@@ -818,6 +1055,12 @@ namespace Mecano.Data.Migrations
                     b.HasOne("Mecano.Entidad.Clases.Categoria", "Especialidad")
                         .WithMany("Mecanicos")
                         .HasForeignKey("EspecialidadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -832,7 +1075,22 @@ namespace Mecano.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Cita");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Repuesto", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Servicio", b =>
@@ -842,7 +1100,24 @@ namespace Mecano.Data.Migrations
                         .HasForeignKey("CategoriaId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Categoria");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Sucursal", b =>
+                {
+                    b.HasOne("Mecano.Entidad.Clases.Taller", "Taller")
+                        .WithMany("Sucursales")
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Taller");
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Vehiculo", b =>
@@ -851,6 +1126,12 @@ namespace Mecano.Data.Migrations
                         .WithMany("Vehiculos")
                         .HasForeignKey("ClienteId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Mecano.Entidad.Clases.Taller", null)
+                        .WithMany()
+                        .HasForeignKey("TallerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Cliente");
                 });
@@ -902,6 +1183,11 @@ namespace Mecano.Data.Migrations
             modelBuilder.Entity("Mecano.Entidad.Clases.Servicio", b =>
                 {
                     b.Navigation("Citas");
+                });
+
+            modelBuilder.Entity("Mecano.Entidad.Clases.Taller", b =>
+                {
+                    b.Navigation("Sucursales");
                 });
 
             modelBuilder.Entity("Mecano.Entidad.Clases.Vehiculo", b =>

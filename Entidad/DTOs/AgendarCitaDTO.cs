@@ -13,6 +13,7 @@ namespace Mecano.Entidad.DTOs
         public int ClienteId { get; set; }
         public int? VehiculoId { get; set; }
         public int ServicioId { get; set; }
+        public int? SucursalId { get; set; }
 
         [MinLength(1, ErrorMessage = "Seleccione al menos un mecánico.")]
         public List<int> MecanicosIds { get; set; } = new();

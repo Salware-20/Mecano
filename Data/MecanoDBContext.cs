@@ -1,5 +1,6 @@
 using Mecano.Entidad.Clases;
 using Mecano.Entidad.Utilidades;
+using Mecano.Logica.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mecano.Data
@@ -7,17 +8,25 @@ namespace Mecano.Data
     public class MecanoDBContext : DbContext
     {
         private readonly IReloj? _reloj;
+        private readonly ITallerContext? _tallerContext;
 
         /// <summary>
-        /// El reloj es opcional para que las pruebas y el design-time puedan crear
-        /// el contexto sin un host completo. En producción siempre lo inyecta el DI.
+        /// El reloj y el contexto de taller son opcionales para que las pruebas y el
+        /// design-time puedan crear el contexto sin un host completo. En producción
+        /// ambos los inyecta el DI.
         /// </summary>
-        public MecanoDBContext(DbContextOptions<MecanoDBContext> options, IReloj? reloj = null)
+        public MecanoDBContext(
+            DbContextOptions<MecanoDBContext> options,
+            IReloj? reloj = null,
+            ITallerContext? tallerContext = null)
             : base(options)
         {
             _reloj = reloj;
+            _tallerContext = tallerContext;
         }
 
+        public DbSet<Taller> Talleres { get; set; }
+        public DbSet<Sucursal> Sucursales { get; set; }
         public DbSet<Administrador> Administradors { get; set; }
         public DbSet<Categoria> Categorias { get; set; }
         public DbSet<Cita> Cita { get; set; }
@@ -37,9 +46,15 @@ namespace Mecano.Data
 
         private DateTime Ahora => _reloj?.Ahora ?? TimeProvider.System.GetLocalNow().DateTime;
 
+        // Parámetros de los query filters globales por taller. EF Core los evalúa
+        // contra la instancia del contexto en cada consulta.
+        private bool AplicarFiltroTaller => _tallerContext?.AplicarFiltro == true;
+        private int TallerFiltroId => _tallerContext?.TallerId ?? -1;
+
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
             CompletarMarcasDeTiempo();
+            CompletarTallerId();
             return base.SaveChanges(acceptAllChangesOnSuccess);
         }
 
@@ -48,7 +63,78 @@ namespace Mecano.Data
             CancellationToken cancellationToken = default)
         {
             CompletarMarcasDeTiempo();
+            CompletarTallerId();
             return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asigna el TallerId del usuario actual a las entidades nuevas que no lo
+        /// traigan. Es una red de seguridad: los servicios también lo asignan al crear.
+        /// </summary>
+        private void CompletarTallerId()
+        {
+            if (_tallerContext is null || !_tallerContext.AplicarFiltro)
+                return;
+
+            var tallerId = _tallerContext.TallerId ?? -1;
+
+            foreach (var entry in ChangeTracker.Entries())
+            {
+                if (entry.State != EntityState.Added)
+                    continue;
+
+                switch (entry.Entity)
+                {
+                    case Administrador admin when admin.TallerId is null && !admin.EsAdminGlobal:
+                        admin.TallerId = tallerId;
+                        break;
+                    case AuditoriaLog auditoria when auditoria.TallerId is null:
+                        auditoria.TallerId = tallerId;
+                        break;
+                    case Categoria categoria when categoria.TallerId == 0:
+                        categoria.TallerId = tallerId;
+                        break;
+                    case Cita cita when cita.TallerId == 0:
+                        cita.TallerId = tallerId;
+                        break;
+                    case CitaMecanico citaMec when citaMec.TallerId == 0:
+                        citaMec.TallerId = tallerId;
+                        break;
+                    case CitaRepuesto citaRep when citaRep.TallerId == 0:
+                        citaRep.TallerId = tallerId;
+                        break;
+                    case Cliente cliente when cliente.TallerId == 0:
+                        cliente.TallerId = tallerId;
+                        break;
+                    case Comentario comentario when comentario.TallerId == 0:
+                        comentario.TallerId = tallerId;
+                        break;
+                    case InspeccionVehicular inspeccion when inspeccion.TallerId == 0:
+                        inspeccion.TallerId = tallerId;
+                        break;
+                    case InspeccionMarca marca when marca.TallerId == 0:
+                        marca.TallerId = tallerId;
+                        break;
+                    case InspeccionInteriorItem item when item.TallerId == 0:
+                        item.TallerId = tallerId;
+                        break;
+                    case Mecanico mecanico when mecanico.TallerId == 0:
+                        mecanico.TallerId = tallerId;
+                        break;
+                    case NotificacionLog notificacion when notificacion.TallerId == 0:
+                        notificacion.TallerId = tallerId;
+                        break;
+                    case Repuesto repuesto when repuesto.TallerId == 0:
+                        repuesto.TallerId = tallerId;
+                        break;
+                    case Servicio servicio when servicio.TallerId == 0:
+                        servicio.TallerId = tallerId;
+                        break;
+                    case Vehiculo vehiculo when vehiculo.TallerId == 0:
+                        vehiculo.TallerId = tallerId;
+                        break;
+                }
+            }
         }
 
         /// <summary>
@@ -107,6 +193,12 @@ namespace Mecano.Data
                     case InspeccionMarca marca when marca.CreadoEn == default:
                         marca.CreadoEn = ahora;
                         break;
+                    case Taller taller when taller.FechaCreacion == default:
+                        taller.FechaCreacion = ahora;
+                        break;
+                    case Sucursal sucursal when sucursal.FechaCreacion == default:
+                        sucursal.FechaCreacion = ahora;
+                        break;
                 }
             }
         }
@@ -159,6 +251,12 @@ namespace Mecano.Data
                 .HasColumnType("timestamp without time zone");
             modelBuilder.Entity<InspeccionVehicular>()
                 .Property(i => i.FechaActualizacion)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<Taller>()
+                .Property(t => t.FechaCreacion)
+                .HasColumnType("timestamp without time zone");
+            modelBuilder.Entity<Sucursal>()
+                .Property(s => s.FechaCreacion)
                 .HasColumnType("timestamp without time zone");
 
             // Cliente - Cita: One client has many appointments
@@ -270,8 +368,9 @@ namespace Mecano.Data
                 .HasPrecision(10, 2);
 
             // El código es opcional; PostgreSQL permite varios NULL en un índice único.
+            // Único por taller: dos talleres pueden repetir el mismo SKU.
             modelBuilder.Entity<Repuesto>()
-                .HasIndex(r => r.Codigo)
+                .HasIndex(r => new { r.TallerId, r.Codigo })
                 .IsUnique();
 
             modelBuilder.Entity<Repuesto>()
@@ -279,7 +378,7 @@ namespace Mecano.Data
 
             // Reportes: rango de fechas + estado (dashboard y reporte financiero).
             modelBuilder.Entity<Cita>()
-                .HasIndex(c => new { c.Fecha, c.Estado });
+                .HasIndex(c => new { c.TallerId, c.Fecha, c.Estado });
 
             // Auditoría: consultas por fecha y por entidad afectada.
             modelBuilder.Entity<AuditoriaLog>()
@@ -298,15 +397,16 @@ namespace Mecano.Data
             modelBuilder.Entity<Comentario>()
                 .HasIndex(cm => cm.ClienteId);
 
-            // Unique index on Cliente: la identidad solo es única dentro de su tipo de documento.
-            // Fase 1 solo usa Nacional, pero el índice compuesto evita tener que migrar en Fase 2.
+            // Unique index on Cliente: la identidad solo es única dentro de su tipo de
+            // documento y del taller. Fase 1 solo usa Nacional, pero el índice compuesto
+            // evita tener que migrar en Fase 2.
             modelBuilder.Entity<Cliente>()
-                .HasIndex(c => new { c.CedulaIdentidad, c.TipoIdentificacion })
+                .HasIndex(c => new { c.TallerId, c.CedulaIdentidad, c.TipoIdentificacion })
                 .IsUnique();
 
-            // Unique index on Vehiculo.Placa
+            // Unique index on Vehiculo.Placa: única por taller.
             modelBuilder.Entity<Vehiculo>()
-                .HasIndex(v => v.Placa)
+                .HasIndex(v => new { v.TallerId, v.Placa })
                 .IsUnique();
 
             // Cita - InspeccionVehicular (1:0..1): cada cita tiene a lo sumo una hoja de inspección.
@@ -347,6 +447,160 @@ namespace Mecano.Data
             modelBuilder.Entity<InspeccionInteriorItem>()
                 .HasIndex(it => new { it.InspeccionVehicularId, it.Clave })
                 .IsUnique();
+
+            // ~~~ Multi-taller: relaciones con Taller y Sucursal ~~~
+            modelBuilder.Entity<Taller>()
+                .HasMany(t => t.Sucursales)
+                .WithOne(s => s.Taller)
+                .HasForeignKey(s => s.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Administrador>()
+                .HasOne(a => a.Taller)
+                .WithMany()
+                .HasForeignKey(a => a.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Categoria>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Cita>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<CitaMecanico>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<CitaRepuesto>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Cliente>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Comentario>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<InspeccionVehicular>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<InspeccionMarca>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<InspeccionInteriorItem>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Mecanico>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<NotificacionLog>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Repuesto>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Servicio>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Vehiculo>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<AuditoriaLog>()
+                .HasOne<Taller>()
+                .WithMany()
+                .HasForeignKey(x => x.TallerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Cada cita conserva su sucursal aunque la sucursal se cierre (baja lógica).
+            modelBuilder.Entity<Sucursal>()
+                .HasMany<Cita>()
+                .WithOne(c => c.Sucursal)
+                .HasForeignKey(c => c.SucursalId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Cita>()
+                .HasIndex(c => new { c.TallerId, c.SucursalId });
+
+            modelBuilder.Entity<Sucursal>()
+                .HasIndex(s => new { s.TallerId, s.Activa });
+
+            // ~~~ Query filters globales por taller ~~~
+            modelBuilder.Entity<Taller>().HasQueryFilter(t =>
+                !AplicarFiltroTaller || t.TallerId == TallerFiltroId);
+            modelBuilder.Entity<Sucursal>().HasQueryFilter(s =>
+                !AplicarFiltroTaller || s.TallerId == TallerFiltroId);
+            modelBuilder.Entity<Administrador>().HasQueryFilter(a =>
+                !AplicarFiltroTaller || a.TallerId == TallerFiltroId);
+            modelBuilder.Entity<Categoria>().HasQueryFilter(c =>
+                !AplicarFiltroTaller || c.TallerId == TallerFiltroId);
+            modelBuilder.Entity<Cita>().HasQueryFilter(c =>
+                !AplicarFiltroTaller || c.TallerId == TallerFiltroId);
+            modelBuilder.Entity<CitaMecanico>().HasQueryFilter(cm =>
+                !AplicarFiltroTaller || cm.TallerId == TallerFiltroId);
+            modelBuilder.Entity<CitaRepuesto>().HasQueryFilter(cr =>
+                !AplicarFiltroTaller || cr.TallerId == TallerFiltroId);
+            modelBuilder.Entity<Cliente>().HasQueryFilter(c =>
+                !AplicarFiltroTaller || c.TallerId == TallerFiltroId);
+            modelBuilder.Entity<Comentario>().HasQueryFilter(c =>
+                !AplicarFiltroTaller || c.TallerId == TallerFiltroId);
+            modelBuilder.Entity<InspeccionVehicular>().HasQueryFilter(i =>
+                !AplicarFiltroTaller || i.TallerId == TallerFiltroId);
+            modelBuilder.Entity<InspeccionMarca>().HasQueryFilter(m =>
+                !AplicarFiltroTaller || m.TallerId == TallerFiltroId);
+            modelBuilder.Entity<InspeccionInteriorItem>().HasQueryFilter(i =>
+                !AplicarFiltroTaller || i.TallerId == TallerFiltroId);
+            modelBuilder.Entity<Mecanico>().HasQueryFilter(m =>
+                !AplicarFiltroTaller || m.TallerId == TallerFiltroId);
+            modelBuilder.Entity<NotificacionLog>().HasQueryFilter(n =>
+                !AplicarFiltroTaller || n.TallerId == TallerFiltroId);
+            modelBuilder.Entity<Repuesto>().HasQueryFilter(r =>
+                !AplicarFiltroTaller || r.TallerId == TallerFiltroId);
+            modelBuilder.Entity<Servicio>().HasQueryFilter(s =>
+                !AplicarFiltroTaller || s.TallerId == TallerFiltroId);
+            modelBuilder.Entity<Vehiculo>().HasQueryFilter(v =>
+                !AplicarFiltroTaller || v.TallerId == TallerFiltroId);
+            modelBuilder.Entity<AuditoriaLog>().HasQueryFilter(l =>
+                !AplicarFiltroTaller || l.TallerId == TallerFiltroId);
         }
     }
 }

@@ -6,6 +6,7 @@ namespace Mecano.Entidad.Clases
     /// </summary>
     public class CitaMecanico
     {
+        public int TallerId { get; set; }
         public int CitaId { get; set; }
         public Cita Cita { get; set; } = null!;
 

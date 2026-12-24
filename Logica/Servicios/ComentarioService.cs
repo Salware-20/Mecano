@@ -66,11 +66,17 @@ public class ComentarioService : IComentarioService
 
         await using var context = await _factory.CreateDbContextAsync();
 
-        if (!await context.Cliente.AnyAsync(c => c.ClienteId == dto.ClienteId))
+        var cliente = await context.Cliente
+            .AsNoTracking()
+            .Where(c => c.ClienteId == dto.ClienteId)
+            .Select(c => new { c.TallerId })
+            .FirstOrDefaultAsync();
+        if (cliente is null)
             throw new InvalidOperationException($"El cliente {dto.ClienteId} no existe.");
 
         var comentario = new Comentario
         {
+            TallerId = cliente.TallerId,
             ClienteId = dto.ClienteId,
             Texto = texto,
             AutorNombre = autor,

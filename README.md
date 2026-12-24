@@ -10,7 +10,7 @@
 
 **Mecano** permite operar un taller mecánico desde el navegador: registrar clientes y vehículos, administrar el catálogo de servicios y repuestos, controlar existencias, agendar citas con uno o varios mecánicos, seguir el estado de cada trabajo, consultar los indicadores del día y revisar la auditoría de las acciones sensibles.
 
-Los **clientes no tienen cuenta**. El personal del taller es quien agenda y gestiona; la comunicación con el cliente se resuelve con mensajes prellenados de WhatsApp o correo. La aplicación está pensada para dos roles internos: **Administrador** y **Mecánico**, con un **Administrador Global** que administra al resto del personal y la auditoría.
+Los **clientes no tienen cuenta**. El personal del taller es quien agenda y gestiona; la comunicación con el cliente se resuelve con mensajes prellenados de WhatsApp o correo. La aplicación soporta **varios talleres (multi-tenant lógico)** en una sola base PostgreSQL: cada taller tiene su dueño, administradores, mecánicos, clientes, catálogo y sucursales propios, y está aislado por `TallerId`. Los roles internos son **Dueño**, **Administrador** y **Mecánico**, con un **Administrador Global** de plataforma que no pertenece a ningún taller.
 
 El proyecto nace como trabajo académico de **Análisis de Sistemas II** y hoy es un **MVP funcional**: cubre el flujo operativo completo, pero antes de usarlo como producto real conviene resolver los puntos de [Limitaciones y deuda técnica](#limitaciones). La documentación de detalle de la etapa de desarrollo se conserva en [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md).
 
@@ -63,8 +63,9 @@ El taller atiende de **lunes a sábado, de 8:00 a 18:00**, y no abre los domingo
 
 | Perfil | Uso |
 |---|---|
-| **Administrador** | Opera el taller: agenda, clientes, vehículos, catálogo, mecánicos y reportes. |
-| **Administrador Global** | Además de lo anterior, crea y desactiva cuentas de staff y consulta la auditoría. |
+| **Dueño** | Dueño de un taller: opera su taller, crea administradores/mecánicos/clientes, gestiona sucursales y consulta la auditoría de su taller. |
+| **Administrador** | Personal administrativo del taller: opera agenda, clientes, vehículos, catálogo, mecánicos y reportes; no gestiona staff ni auditoría. |
+| **Administrador Global** | Administrador de plataforma (`EsAdminGlobal`), sin taller: ve todos los talleres sin filtro y puede editar/desactivar cuentas de staff. |
 | **Mecánico** | Consulta su panel y su agenda, abre la ficha de sus citas e inicia/finaliza trabajos. |
 | **Cliente** | No inicia sesión: recibe mensajes de WhatsApp o correo con la información de su cita. |
 
@@ -429,7 +430,7 @@ export ConnectionStrings__DefaultConnection="Host=TU_HOST;Port=5432;Database=TU_
 | Clave | Efecto |
 |---|---|
 | `ResetOnStartup` | Si es `true`, **elimina la base** antes de migrar. Solo se permite en `Development`; el seeder lanza una excepción si se intenta en otro entorno. |
-| `SeedDemoData` | Si es `true` y la tabla `Categorias` está vacía, siembra categorías, servicios, repuestos, mecánicos, clientes, vehículos y 53 citas. Si se omite, el valor por defecto es `true` en Development y `false` en el resto. |
+| `SeedDemoData` | Si es `true` y la tabla `Categorias` está vacía, siembra un taller demo con sus sucursales, categorías, servicios, repuestos, mecánicos, clientes, vehículos, 53 citas y el dueño del taller. Si se omite, el valor por defecto es `true` en Development y `false` en el resto. |
 
 El **Administrador Global** se asegura en cada arranque, aunque el seed demo esté desactivado. Sus credenciales se pueden sobreescribir:
 
@@ -438,9 +439,16 @@ dotnet user-secrets set "Seed:GlobalAdmin:Email" "admin@tu-dominio.cr"
 dotnet user-secrets set "Seed:GlobalAdmin:Password" "UNA_CLAVE_LARGA_Y_UNICA"
 ```
 
+El **dueño del taller demo** se crea junto al seed demo (solo cuando la base está vacía) y también admite credenciales propias:
+
+```bash
+dotnet user-secrets set "Seed:Owner:Email" "dueno@tu-dominio.cr"
+dotnet user-secrets set "Seed:Owner:Password" "OTRA_CLAVE_LARGA_Y_UNICA"
+```
+
 ### 4. Zona horaria del taller
 
-La aplicación no usa la hora del navegador ni la del servidor para decidir “hoy”: el reloj de negocio se resuelve con la zona horaria configurada.
+La aplicación no usa la hora del navegador ni la del servidor para decidir “hoy”: cada taller tiene su propia zona horaria (`Taller.ZonaHoraria`), que se emite como claim `ZonaHoraria` al iniciar sesión y se aplica a través de `RelojTenant`. El reloj base se configura con la zona por defecto:
 
 ```json
 {
@@ -450,9 +458,10 @@ La aplicación no usa la hora del navegador ni la del servidor para decidir “h
 
 | Clave | Efecto |
 |---|---|
-| `ZonaHoraria` | Identificador IANA (o de Windows) de la zona del taller. Si se omite, se usa `America/Costa_Rica`. Si el identificador no existe en el servidor, el arranque falla con un mensaje explícito en lugar de caer a la hora del host. |
+| `ZonaHoraria` | Identificador IANA (o de Windows) de la zona **por defecto** del reloj base. Si se omite, se usa `America/Costa_Rica`. Si el identificador no existe en el servidor, el arranque falla con un mensaje explícito en lugar de caer a la hora del host. |
 
 - Se puede sobrescribir con la variable de entorno `ZonaHoraria`.
+- Cada taller guarda su propia zona en `Taller.ZonaHoraria`; al iniciar sesión se agrega el claim `ZonaHoraria` y `RelojTenant` usa esa zona. Si el claim falta o no es válido, cae al reloj base configurado.
 - Afecta la fecha de “hoy” para agendar, los sellos de creación/auditoría y la etiqueta de zona de los reportes.
 - `Cita.Fecha`, `HoraInicio` y `HoraFin` son hora de pared del taller: no se convierten a UTC al guardar ni al leer.
 - En reportes, las marcas de tiempo usan 12 horas con segundos y cultura `es-CR` (`06/12/2026 02:40:30 p. m.`); los horarios de agenda conservan `hh:mm tt` sin segundos.
@@ -525,29 +534,36 @@ Y abrir `http://mecano:5023`. En macOS/Linux el archivo equivalente es `/etc/hos
 
 Con `DatabaseSettings:SeedDemoData` activo y la base vacía, el seeder crea:
 
+- 1 taller demo: **Taller Mecano Demo** (`America/Costa_Rica`).
+- 2 sucursales: **Sucursal Principal** (por defecto para las citas) y **Sucursal Norte** (adicional activa).
+- 1 dueño del taller (`EsDueno = true`).
 - 4 categorías: Frenos, Motor, Suspensión y Mantenimiento General.
 - 8 servicios con precios en colones y duraciones entre 30 y 120 minutos.
 - 8 repuestos de demostración (frenos, motor, suspensión, eléctrico y accesorios) con código, costo, precio, stock y mínimo.
 - 5 mecánicos (4 activos y 1 inactivo).
 - 3 clientes y 5 vehículos.
-- 53 citas: 3 base y 50 de demostración, distribuidas entre días pasados, el día actual y días futuros, con los cinco estados.
+- 53 citas: 3 base y 50 de demostración, distribuidas entre días pasados, el día actual y días futuros, con los cinco estados y asignadas a la sucursal principal.
 
 ### Cuentas sembradas
 
 | Cuenta | Correo | Contraseña | Rol | Nota |
 |---|---|---|---|---|
-| Administrador Global | `adminglobal@mecano.cr` | `AdminGlobal123*` | Administrador + `EsAdminGlobal` | Se crea/actualiza en cada arranque. |
+| Dueño del taller | `dueno@mecano.cr` | `Dueno123*` | `Dueño` | Dueño de Taller Mecano Demo; gestiona staff, sucursales y auditoría. |
+| Administrador Global | `adminglobal@mecano.cr` | `AdminGlobal123*` | Administrador + `EsAdminGlobal` | Sin taller; se crea/actualiza en cada arranque. |
 | Mecánico | `carlos@mecano.cr` | `Mecanico123*` | Mecánico | Especialidad Frenos. |
 | Mecánico | `maria@mecano.cr` | `Mecanico123*` | Mecánico | Especialidad Motor. |
 | Mecánico | `jose@mecano.cr` | `Mecanico123*` | Mecánico | Especialidad Suspensión. |
 | Mecánico | `ana@mecano.cr` | `Mecanico123*` | Mecánico | Especialidad Mantenimiento General. |
 | Mecánico | `pedro@mecano.cr` | `Mecanico123*` | Mecánico | **Inactivo**; sirve para probar badges y reasignación. |
 
-> **Advertencia:** estas credenciales son de demostración y están documentadas en el código. Cambiarlas antes de cualquier despliegue real. El Administrador Global se puede configurar con `Seed:GlobalAdmin:Email` y `Seed:GlobalAdmin:Password`; los mecánicos demo se siembran solo cuando la base está vacía.
+> **Advertencia:** estas credenciales son de demostración y están documentadas en el código. Cambiarlas antes de cualquier despliegue real. El Administrador Global se puede configurar con `Seed:GlobalAdmin:Email` y `Seed:GlobalAdmin:Password`; el dueño con `Seed:Owner:Email` y `Seed:Owner:Password`; los mecánicos demo se siembran solo cuando la base está vacía.
 
 ### Qué se puede probar
 
-- Entrar como Administrador Global y revisar `/`, `/agendar`, `/citas`, `/clientes`, `/categorias`, `/repuestos`, `/mecanicos`, `/administradores` y `/auditoria`.
+- Entrar como dueño (`dueno@mecano.cr`) y revisar `/`, `/agendar`, `/citas`, `/clientes`, `/categorias`, `/repuestos`, `/mecanicos`, `/sucursales`, `/administradores` y `/auditoria`.
+- Crear un administrador desde el dueño y comprobar que solo ve los datos de su taller y que no accede a `/sucursales`, `/administradores` ni `/auditoria`.
+- Agendar una cita con una sucursal adicional (`Sucursal Norte`), cerrar esa sucursal y verificar que no aparece para nuevas citas pero las citas históricas conservan su sucursal.
+- Entrar como Administrador Global y revisar `/`, `/agendar`, `/citas`, `/clientes`, `/categorias`, `/repuestos`, `/mecanicos` y `/administradores` (sin ver `/auditoria`).
 - Agregar repuestos a una cita finalizada o activa, cambiar cantidades y verificar el descuento/devolución de stock y la utilidad en `/`.
 - Entrar como un mecánico y revisar `/mecanico`, `/mecanico/citas`, `/perfil` y la ficha de una cita asignada.
 - Desactivar un mecánico y comprobar que sus citas siguen visibles con badge `Inactivo` y que se pueden reasignar.
@@ -563,41 +579,45 @@ Con `DatabaseSettings:SeedDemoData` activo y la base vacía, el seeder crea:
 
 | Rol | Origen | Alcance |
 |---|---|---|
-| **Administrador** | Tabla `Administradors` | Operación general del taller. |
-| **Administrador Global** | `Administradors.EsAdminGlobal = true` + claim `EsAdminGlobal=true` | Todo lo del Administrador, más staff y auditoría. |
-| **Mecánico** | Tabla `Mecanico` | Su panel, su agenda y las citas donde está asignado. |
+| **Dueño** | Tabla `Administradors` (`EsDueno = true`, `TallerId` obligatorio) | Dueño de su taller: operación, alta de administradores/mecánicos/clientes, sucursales y auditoría de su taller. |
+| **Administrador** | Tabla `Administradors` (`TallerId` obligatorio) | Operación general de su taller, sin gestión de staff, sucursales ni auditoría. |
+| **Administrador Global** | `Administradors.EsAdminGlobal = true` + claim `EsAdminGlobal=true` (`TallerId = null`) | Administrador de plataforma: ve todos los talleres sin filtro y edita/desactiva staff; no crea administradores de taller ni ve auditoría. |
+| **Mecánico** | Tabla `Mecanico` (`TallerId` obligatorio) | Su panel, su agenda y las citas donde está asignado. |
 
-El claim `NameIdentifier` guarda el ID del administrador o del mecánico. El claim `Role` usa los valores `Administrador` y `Mecanico`. El claim `EsAdminGlobal` solo existe cuando corresponde.
+El claim `NameIdentifier` guarda el ID del administrador o del mecánico. El claim `Role` usa los valores `Dueño`, `Administrador` y `Mecanico`. Los claims `TallerId` y `ZonaHoraria` identifican al taller del usuario (el Admin Global no los lleva) y `EsAdminGlobal` solo existe cuando corresponde. Un mismo correo no se puede repetir entre talleres: el login es único a nivel global y dirige a cada dueño a su propio taller.
 
 ### Matriz de permisos
 
-| Capacidad | Admin Global | Administrador | Mecánico |
-|---|:---:|:---:|:---:|
-| Iniciar sesión | Sí | Sí | Sí |
-| Panel global `/` | Sí | Sí | No (se redirige a `/mecanico`) |
-| Panel propio `/mecanico` | No | No | Sí |
-| Agendar cita | Sí | Sí | No |
-| Listado general de citas | Sí | Sí | No |
-| Ficha de cita | Sí | Sí | Solo si está asignado |
-| Confirmar cita | Sí | Sí | No |
-| Cancelar cita | Sí | Sí | No |
-| Iniciar / finalizar cita | Sí | Sí | Solo si está asignado |
-| Reprogramar cita | Sí | Sí | No |
-| CRUD de clientes | Sí | Sí | No |
-| Ver ficha de cliente | Sí | Sí | Sí, vista recortada y solo sus citas |
-| CRUD de vehículos | Sí | Sí | No |
-| Transferir vehículo | Sí | Sí | No |
-| CRUD de categorías y servicios | Sí | Sí | No |
-| Catálogo y stock de repuestos | Sí | Sí | No |
-| Ver repuestos de una cita | Sí | Sí | Solo nombre, código y cantidad |
-| CRUD de mecánicos | Sí | Sí | No |
-| Gestionar staff | Sí | No | No |
-| Ver auditoría | Sí | No | No |
-| Comentarios internos | Sí | Sí | Sí |
-| Editar/eliminar comentario | Solo el autor, una edición | Solo el autor, una edición | Solo el autor, una edición |
-| Editar perfil | Sí | Sí | No (datos de solo lectura) |
-| Cambiar contraseña | Sí | Sí | Sí |
-| Informes imprimibles | Sí | Sí | No |
+| Capacidad | Dueño | Admin Global | Administrador | Mecánico |
+|---|:---:|:---:|:---:|:---:|
+| Iniciar sesión | Sí | Sí | Sí | Sí |
+| Panel global `/` | Sí | Sí | Sí | No (se redirige a `/mecanico`) |
+| Panel propio `/mecanico` | No | No | No | Sí |
+| Agendar cita | Sí | Sí | Sí | No |
+| Listado general de citas | Sí | Sí | Sí | No |
+| Ficha de cita | Sí | Sí | Sí | Solo si está asignado |
+| Confirmar cita | Sí | Sí | Sí | No |
+| Cancelar cita | Sí | Sí | Sí | No |
+| Iniciar / finalizar cita | Sí | Sí | Sí | Solo si está asignado |
+| Reprogramar cita | Sí | Sí | Sí | No |
+| CRUD de clientes | Sí | Sí | Sí | No |
+| Ver ficha de cliente | Sí | Sí | Sí | Sí, vista recortada y solo sus citas |
+| CRUD de vehículos | Sí | Sí | Sí | No |
+| Transferir vehículo | Sí | Sí | Sí | No |
+| CRUD de categorías y servicios | Sí | Sí | Sí | No |
+| Catálogo y stock de repuestos | Sí | Sí | Sí | No |
+| Ver repuestos de una cita | Sí | Sí | Sí | Solo nombre, código y cantidad |
+| CRUD de mecánicos | Sí | Sí | Sí | No |
+| Gestionar sucursales | Sí (su taller) | No | No | No |
+| Gestionar staff | Sí (su taller) | Sí (sin alta) | No | No |
+| Ver auditoría | Sí (su taller) | No | No | No |
+| Comentarios internos | Sí | Sí | Sí | Sí |
+| Editar/eliminar comentario | Solo el autor, una edición | Solo el autor, una edición | Solo el autor, una edición | Solo el autor, una edición |
+| Editar perfil | Sí | Sí | Sí | No (datos de solo lectura) |
+| Cambiar contraseña | Sí | Sí | Sí | Sí |
+| Informes imprimibles | Sí | Sí | Sí | No |
+
+> Dueño y Administrador solo ven datos de su `TallerId` (query filters globales + filtro en servicios). El Admin Global no se filtra; el mecánico además queda acotado a sus citas asignadas.
 
 ### Políticas de autorización
 
@@ -608,10 +628,16 @@ options.AddPolicy("Administrador", policy =>
 options.AddPolicy("AdminGlobal", policy =>
     policy.RequireRole(Roles.Administrador)
           .RequireClaim("EsAdminGlobal", "true"));
+
+options.AddPolicy("GestionAdmins", policy =>
+    policy.RequireAssertion(ctx =>
+        ctx.User.IsInRole(Roles.Dueno)
+        || (ctx.User.IsInRole(Roles.Administrador) && ctx.User.HasClaim("EsAdminGlobal", "true"))));
 ```
 
-- `/administradores` y `/auditoria` usan la política `AdminGlobal`.
-- El resto de páginas administrativas usan `[Authorize(Roles = Roles.Administrador)]`.
+- `/administradores` usa la política `GestionAdmins` (Dueño o Admin Global).
+- `/sucursales` y `/auditoria` usan `[Authorize(Roles = Roles.Dueno)]`.
+- El resto de páginas administrativas usan `[Authorize(Roles = Roles.Gestion)]` (`Dueño` o `Administrador`).
 - Las páginas del mecánico usan `[Authorize(Roles = Roles.Mecanico)]`.
 - `Routes.razor` usa `AuthorizeRouteView`: si el usuario es anónimo, redirige a `/login`; si está autenticado pero no tiene permiso, muestra el acceso denegado.
 
@@ -624,23 +650,24 @@ options.AddPolicy("AdminGlobal", policy =>
 
 | Ruta | Página | Autorización | Propósito |
 |---|---|---|---|
-| `/` | `Home.razor` | Administrador; el Mecánico se redirige | Panel de control con KPIs, gráficos e informe imprimible. |
+| `/` | `Home.razor` | Gestión / Mecánico (el Mecánico se redirige a `/mecanico`) | Panel de control con KPIs, gráficos e informe imprimible. |
 | `/login` | `Login.razor` | Anónima | Inicio de sesión; respeta `ReturnUrl` local. |
-| `/agendar` | `AgendarCita.razor` | Administrador | Tablero semanal y modal de agendado. Acepta `?clienteId=N`. |
-| `/citas` | `Citas.razor` | Administrador | Listado paginado con filtros. |
-| `/citas/{Id:int}` | `CitaDetalle.razor` | Administrador / Mecánico | Ficha, edición, reprogramación y transiciones. |
-| `/clientes` | `Clientes.razor` | Administrador | Listado, búsqueda, paginación y panel expandible. |
-| `/clientes/{Id:int}` | `ClienteDetalle.razor` | Administrador / Mecánico | Ficha, vehículos, citas y comentarios. |
-| `/vehiculos/{Id:int}` | `VehiculoDetalle.razor` | Administrador | Ficha, historial, edición, reporte y transferencia. |
-| `/categorias` | `Categorias.razor` | Administrador | CRUD de categorías. |
-| `/categorias/{Id:int}` | `CategoriaDetalle.razor` | Administrador | Servicios de la categoría y su estado. |
-| `/repuestos` | `Repuestos.razor` | Administrador | Catálogo, existencias, ajustes de stock y bajas lógicas. |
-| `/mecanicos` | `Mecanicos.razor` | Administrador | CRUD de mecánicos. |
+| `/agendar` | `AgendarCita.razor` | Gestión | Tablero semanal y modal de agendado con selector de sucursal. Acepta `?clienteId=N`. |
+| `/citas` | `Citas.razor` | Gestión | Listado paginado con filtros. |
+| `/citas/{Id:int}` | `CitaDetalle.razor` | Gestión / Mecánico | Ficha, sucursal, edición, reprogramación y transiciones. |
+| `/clientes` | `Clientes.razor` | Gestión | Listado, búsqueda, paginación y panel expandible. |
+| `/clientes/{Id:int}` | `ClienteDetalle.razor` | Gestión / Mecánico | Ficha, vehículos, citas y comentarios. |
+| `/vehiculos/{Id:int}` | `VehiculoDetalle.razor` | Gestión | Ficha, historial derivado de citas, edición, reporte y transferencia. |
+| `/categorias` | `Categorias.razor` | Gestión | CRUD de categorías. |
+| `/categorias/{Id:int}` | `CategoriaDetalle.razor` | Gestión | Servicios de la categoría y su estado. |
+| `/repuestos` | `Repuestos.razor` | Gestión | Catálogo, existencias, ajustes de stock y bajas lógicas. |
+| `/mecanicos` | `Mecanicos.razor` | Gestión | CRUD de mecánicos. |
 | `/mecanico` | `PanelMecanico.razor` | Mecánico | KPIs y carga semanal propios. |
 | `/mecanico/citas` | `MisCitas.razor` | Mecánico | Agenda paginada solo de sus citas. |
-| `/perfil` | `Perfil.razor` | Administrador / Mecánico | Datos personales y cambio de contraseña. |
-| `/administradores` | `Administradores.razor` | Política `AdminGlobal` | Alta, edición y estado del staff. |
-| `/auditoria` | `Auditoria.razor` | Política `AdminGlobal` | Visor de auditoría y reporte `mailto:`. |
+| `/sucursales` | `Sucursales.razor` | Dueño | Alta, edición, cierre lógico y reactivación de sucursales del taller. |
+| `/perfil` | `Perfil.razor` | Gestión / Mecánico | Datos personales y cambio de contraseña. |
+| `/administradores` | `Administradores.razor` | Política `GestionAdmins` | Alta (Dueño), edición y estado del staff del taller. |
+| `/auditoria` | `Auditoria.razor` | Dueño | Visor de auditoría del taller y reporte `mailto:`. |
 | `/acceso-denegado` | `AccesoDenegado.razor` | Anónima | Pantalla de acceso denegado. |
 | `/not-found` | `NotFound.razor` | Anónima | Página 404 re-ejecutada por el pipeline. |
 | `/Error` | `Error.razor` | Anónima | Página de error no controlado. |
@@ -649,7 +676,7 @@ options.AddPolicy("AdminGlobal", policy =>
 
 - `MainLayout`: sidebar, header, toggle de tema y menú de usuario; se usa en las páginas autenticadas.
 - `LoginLayout`: layout anónimo sin sidebar; se usa en Login y Acceso Denegado.
-- `NavMenu`: menú consciente del rol. El mecánico ve **Panel**, **Mis citas** y **Mi perfil**; el administrador ve el menú de gestión. **Administradores** se anida en un `AuthorizeView` con política `AdminGlobal`.
+- `NavMenu`: menú consciente del rol. El mecánico ve **Panel**, **Mis citas** y **Mi perfil**; la gestión ve el menú del taller (agenda, citas, clientes, catálogo, mecánicos, repuestos). **Sucursales** y **Auditoría** se muestran solo al Dueño; **Administradores** se anida en un `AuthorizeView` con política `GestionAdmins`.
 - `ReconnectModal`: modal de reconexión del circuito Blazor.
 
 ---
@@ -699,19 +726,28 @@ Requiere estar autenticado. Elimina la cookie y devuelve `200`.
 
 | Entidad | Clave | Campos relevantes | Notas |
 |---|---|---|---|
-| `Administrador` | `AdministradorId` | Cédula, tipo, nombre, email, correo de notificaciones, hash, teléfono, activo, `EsAdminGlobal` | No tiene relación FK con otras entidades. El email de login es único a nivel de servicio. |
-| `Mecanico` | `MecanicoId` | Cédula, tipo, nombre, email, hash, teléfono, `EspecialidadId`, activo, motivo de desactivación | `EspecialidadId` apunta a `Categoria`. |
-| `Cliente` | `ClienteId` | Cédula, tipo, nombre, teléfono, correo, dirección, fecha de registro, activo | No tiene login. Índice único compuesto `(CedulaIdentidad, TipoIdentificacion)`. |
-| `Vehiculo` | `VehiculoId` | `ClienteId`, placa, marca, modelo, año, kilometraje, color, notas, activo | Placa única. `ClienteId` es opcional para permitir la transferencia. |
-| `Categoria` | `CategoriaId` | Nombre, descripción | Agrupa servicios y especialidades de mecánicos. Sin borrado lógico propio. |
-| `Servicio` | `ServicioId` | Nombre, descripción, **precio de catálogo**, duración, activo, `CategoriaId` | Precio `decimal(10,2)`; duración en minutos. El precio solo se copia a citas nuevas. |
-| `Repuesto` | `RepuestoId` | Nombre, código único opcional, descripción, **costo**, **precio de venta**, stock, stock mínimo, activo | Costo y precio `decimal(10,2)`. La baja es lógica; un repuesto con historial no se borra. |
-| `Cita` | `CitaId` | Cliente, vehículo, servicio, **precio acordado**, fecha, hora inicio/fin, estado, notas, fecha de creación | El estado inicial es `Pendiente`. `PrecioAcordado` es una instantánea del precio al agendar. `HoraFin` se calcula con la duración del servicio. |
-| `CitaMecanico` | `(CitaId, MecanicoId)` | — | Tabla de unión N:M; permite varios mecánicos por cita. |
-| `CitaRepuesto` | `CitaRepuestoId` | Cita, repuesto, cantidad, **precio unitario**, **costo unitario**, `CobrarAlCliente`, fecha de agregado | Instantánea de costo/precio por línea. `CitaId + RepuestoId` es único: agregar el mismo repuesto acumula cantidad. |
-| `Comentario` | `ComentarioId` | Cliente, texto, fecha/hora, autor, tipo de autor, `EditadoEn` | `EditadoEn` nulo = nunca editado; una sola edición permitida. |
-| `NotificacionLog` | `NotificacionLogId` | Cita, destinatario, asunto, cuerpo, fecha, enviado | Estructura preparada; el envío real no está implementado. |
-| `AuditoriaLog` | `Id` (long) | Fecha/hora, tipo de acción, usuario, rol, entidad, ID de entidad, detalles | Snapshots del actor. Índices por fecha y por entidad. |
+| `Taller` | `TallerId` | Nombre, `ZonaHoraria` (IANA), activo, fecha de creación | Tenant lógico. Sus datos se aíslan por `TallerId`. |
+| `Sucursal` | `SucursalId` | `TallerId`, nombre, `EsPrincipal`, activa, fecha de creación, cierre | 0..n por taller; la principal existe aunque no haya filas (se crea implícitamente). El cierre es baja lógica. Nombre único por taller. |
+| `Administrador` | `AdministradorId` | `TallerId` (nullable), `EsDueno`, `EsAdminGlobal`, cédula, tipo, nombre, email, correo de notificaciones, hash, teléfono, activo | El dueño tiene `TallerId` y `EsDueno = true`; el Admin Global tiene `TallerId = null`. Email de login único a nivel global. |
+| `Mecanico` | `MecanicoId` | `TallerId`, cédula, tipo, nombre, email, hash, teléfono, `EspecialidadId`, activo, motivo de desactivación | `EspecialidadId` apunta a una `Categoria` del mismo taller. |
+| `Cliente` | `ClienteId` | `TallerId`, cédula, tipo, nombre, teléfono, correo, dirección, fecha de registro, activo | No tiene login. Índice único compuesto por taller `(TallerId, CedulaIdentidad, TipoIdentificacion)`. |
+| `Vehiculo` | `VehiculoId` | `TallerId`, `ClienteId`, placa, marca, modelo, año, kilometraje, color, notas, activo | Placa única por taller `(TallerId, Placa)`. No lleva `SucursalId`: su historial se deriva de sus citas. `ClienteId` es opcional para permitir la transferencia. |
+| `Categoria` | `CategoriaId` | `TallerId`, nombre, descripción | Agrupa servicios y especialidades de mecánicos del taller. Sin borrado lógico propio. |
+| `Servicio` | `ServicioId` | `TallerId`, nombre, descripción, **precio de catálogo**, duración, activo, `CategoriaId` | Precio `decimal(10,2)`; duración en minutos. El precio solo se copia a citas nuevas. |
+| `Repuesto` | `RepuestoId` | `TallerId`, nombre, código único opcional, descripción, **costo**, **precio de venta**, stock, stock mínimo, activo | Costo y precio `decimal(10,2)`. Código único por taller `(TallerId, Codigo)`. La baja es lógica; un repuesto con historial no se borra. |
+| `Cita` | `CitaId` | `TallerId`, **`SucursalId` (NOT NULL)**, cliente, vehículo, servicio, **precio acordado**, fecha, hora inicio/fin, estado, notas, fecha de creación | El estado inicial es `Pendiente`. `SucursalId` se resuelve a la principal activa si no se indica. `PrecioAcordado` es una instantánea del precio al agendar. `HoraFin` se calcula con la duración del servicio. |
+| `CitaMecanico` | `(CitaId, MecanicoId)` | `TallerId` | Tabla de unión N:M; permite varios mecánicos por cita. |
+| `CitaRepuesto` | `CitaRepuestoId` | `TallerId`, cita, repuesto, cantidad, **precio unitario**, **costo unitario**, `CobrarAlCliente`, fecha de agregado | Instantánea de costo/precio por línea. `CitaId + RepuestoId` es único: agregar el mismo repuesto acumula cantidad. |
+| `Comentario` | `ComentarioId` | `TallerId`, cliente, texto, fecha/hora, autor, tipo de autor, `EditadoEn` | `EditadoEn` nulo = nunca editado; una sola edición permitida. |
+| `NotificacionLog` | `NotificacionLogId` | `TallerId`, cita, destinatario, asunto, cuerpo, fecha, enviado | Estructura preparada; el envío real no está implementado. |
+| `AuditoriaLog` | `Id` (long) | `TallerId` (nullable), fecha/hora, tipo de acción, usuario, rol, entidad, ID de entidad, detalles | `TallerId = null` en acciones del Admin Global. Snapshots del actor. Índices por fecha y por entidad. |
+
+### Multi-taller y sucursales
+
+- **Aislamiento lógico**: todas las entidades de dominio llevan `TallerId`. `MecanoDBContext` aplica query filters globales según `ITallerContext` (claims `TallerId`, `EsAdminGlobal`) y autocompleta `TallerId` al guardar cuando hay sesión de taller. Sin usuario autenticado (seeder, pruebas directas, design-time) no se filtra; un usuario autenticado sin taller usa un filtro imposible (`-1`); el Admin Global no se filtra.
+- **Sucursales**: 0..n por taller, creadas por el dueño. La principal es implícita: si el taller no tiene filas, `SucursalService.ObtenerOPrincipalAsync` crea `Sucursal Principal`. Si hay más de una activa, el administrador elige al agendar; si solo hay una, se usa esa. El cierre es lógico (no se borra), nunca se cierra la principal y las citas históricas conservan su sucursal.
+- **Historial del vehículo**: se deriva de `Cita.VehiculoId`; no existe tabla de historial ni `Vehiculo.SucursalId`.
+- **Reloj y auditoría**: cada taller tiene su zona horaria (`RelojTenant`); el visor de auditoría solo está disponible para el Dueño y muestra los registros de su taller.
 
 ### Diagrama entidad-relación
 
@@ -841,12 +877,14 @@ erDiagram
     }
 ```
 
-`Administrador` y `AuditoriaLog` no tienen relaciones FK: el primero es una cuenta independiente y el segundo guarda snapshots para no depender de que la entidad siga existiendo.
+`Taller` es la raíz de cada inquilino lógico; las entidades de dominio se relacionan con él por `TallerId` y `Cita` referencia además a `Sucursal` con `Restrict`. `AuditoriaLog` conserva su `TallerId` nullable para los eventos del Admin Global y guarda snapshots para no depender de que la entidad siga existiendo. El `Administrador` del taller sí tiene FK a `Taller` (el global la deja en `null`).
 
 ### Relaciones y borrado
 
 | Relación | FK | Comportamiento |
 |---|---|---|
+| `Taller → entidades de dominio` | `TallerId` | `Restrict` en `Cita`/`Sucursal`; el taller no se elimina mientras tenga datos. |
+| `Sucursal → Cita` | `Cita.SucursalId` (NOT NULL) | `Restrict`; una sucursal con citas no se borra (se desactiva). |
 | `Cliente → Cita` | `Cita.ClienteId` | `Cascade` |
 | `Cliente → Vehiculo` | `Vehiculo.ClienteId` | `Cascade` |
 | `Cliente → Comentario` | `Comentario.ClienteId` | `Cascade` |
@@ -862,9 +900,11 @@ erDiagram
 
 ### Índices
 
-- **Único** en `Cliente(CedulaIdentidad, TipoIdentificacion)`: la identidad es única dentro de su tipo de documento.
-- **Único** en `Vehiculo(Placa)`.
-- **Único** en `Repuesto(Codigo)`: el código es opcional; PostgreSQL permite varios `NULL`.
+- **Único compuesto** en `Cliente(TallerId, CedulaIdentidad, TipoIdentificacion)`: la identidad es única dentro del taller y su tipo de documento.
+- **Único compuesto** en `Vehiculo(TallerId, Placa)`.
+- **Único compuesto** en `Repuesto(TallerId, Codigo)`: el código es opcional; PostgreSQL permite varios `NULL`.
+- El nombre de sucursal es único por taller (validado en `SucursalService`).
+- El email de login es único globalmente entre administradores y mecánicos (validado en los servicios).
 - **Único** en `CitaRepuesto(CitaId, RepuestoId)`: una cita acumula cantidades en una sola línea por repuesto.
 - Índice en `Repuesto(Activo)`.
 - Índice en `AuditoriaLog(FechaHora)`.
@@ -1223,7 +1263,9 @@ La cookie se emite desde `AuthEndpoints` con `IsPersistent = true` y `ExpiresUtc
 | `NameIdentifier` | ID del administrador o del mecánico. |
 | `Name` | Nombre visible. |
 | `Email` | Correo de login. |
-| `Role` | `Administrador` o `Mecanico`. |
+| `Role` | `Dueño`, `Administrador` o `Mecanico`. |
+| `TallerId` | ID del taller del usuario (no se emite para el Administrador Global). |
+| `ZonaHoraria` | Zona horaria IANA del taller (no se emite para el Administrador Global). |
 | `EsAdminGlobal` | `"true"` solo para el Administrador Global. |
 
 ### Revalidación de sesión
@@ -1232,8 +1274,9 @@ La cookie se emite desde `AuthEndpoints` con `IsPersistent = true` y `ExpiresUtc
 
 - Revalida cada **10 minutos**.
 - Busca el ID en `Administradors` y luego en `Mecanico`.
-- Si el usuario fue eliminado o desactivado, devuelve `false` y el circuito deja de considerarlo autenticado.
+- Si el usuario fue eliminado o desactivado (o su taller está inactivo), devuelve `false` y el circuito deja de considerarlo autenticado.
 - Usa `IServiceScopeFactory` para crear un scope corto y no mantener un `DbContext` vivo durante todo el circuito.
+- Login y revalidación usan `IgnoreQueryFilters` para encontrar al usuario antes de tener contexto de taller.
 
 ### Hash de contraseñas
 
@@ -1248,12 +1291,14 @@ La cookie se emite desde `AuthEndpoints` con `IsPersistent = true` y `ExpiresUtc
 
 ### Autorización
 
-- Atributos `[Authorize]` por página y por rol.
+- Atributos `[Authorize]` por página y por rol (`Roles.Dueno`, `Roles.Administrador`, `Roles.Mecanico`, `Roles.Gestion`).
 - Política `Administrador`.
 - Política `AdminGlobal` (rol + claim).
+- Política `GestionAdmins` (`Dueño` o `Administrador` con `EsAdminGlobal=true`).
 - `AuthorizeView` para ocultar acciones de escritura y datos sensibles.
 - `AuthorizeRouteView` para redirigir a login o mostrar acceso denegado.
 - El mecánico se resuelve de forma **fail-closed**: sin claim de Administrador se asume Mecánico, y los servicios vuelven a filtrar por asignación.
+- Los query filters globales de EF Core (`TallerId`) son la última barrera de aislamiento; los servicios validan además la pertenencia al taller en altas y relaciones.
 
 ### Auditoría
 
@@ -1280,7 +1325,7 @@ Eventos registrados actualmente:
 | `ACTUALIZAR_PRECIO_SERVICIO` | Servicio | Cambio del precio de catálogo; guarda valor anterior y nuevo. |
 | `DESACTIVAR_ADMIN` / `REACTIVAR_ADMIN` | Administrador | Gestión de staff. |
 
-Cada registro guarda fecha/hora, tipo de acción, `UsuarioId`, `UsuarioNombre`, `UsuarioRol`, entidad afectada, ID de entidad y detalles. El visor `/auditoria` permite filtrar por rango de fechas, acción y usuario, y exportar hasta 50 registros por `mailto:` al correo de notificaciones del Administrador Global.
+Cada registro guarda fecha/hora, `TallerId` (nullable; `null` para acciones del Admin Global), tipo de acción, `UsuarioId`, `UsuarioNombre`, `UsuarioRol`, entidad afectada, ID de entidad y detalles. El visor `/auditoria` es exclusivo del Dueño, muestra solo los registros de su taller y permite filtrar por rango de fechas, acción y usuario, y exportar hasta 50 registros por `mailto:` al correo del dueño del taller.
 
 > **No hay envío de correo desde el servidor.** `AuditoriaService` y las fichas de cita/cliente construyen enlaces `mailto:`/`wa.me`; el envío lo hace el cliente de correo o WhatsApp del usuario. `NotificationService` es un stub con logging.
 

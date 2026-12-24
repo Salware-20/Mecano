@@ -11,6 +11,8 @@ namespace Mecano.Entidad.Clases
     {
         public int ClienteId { get; set; }
 
+        public int TallerId { get; set; }
+
         /// <summary>Costa Rican national ID (e.g. "101010101"). Unique and indexed for fast lookup.</summary>
         [Required]
         [MaxLength(20)]

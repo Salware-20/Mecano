@@ -10,6 +10,8 @@ namespace Mecano.Entidad.Clases
     {
         public int ServicioId { get; set; }
 
+        public int TallerId { get; set; }
+
         [Required]
         [MaxLength(150)]
         public string Nombre { get; set; } = string.Empty;

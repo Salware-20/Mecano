@@ -1,6 +1,6 @@
 @page "/repuestos"
 @rendermode InteractiveServer
-@attribute [Authorize(Roles = "Administrador")]
+@attribute [Authorize(Roles = Mecano.Entidad.Constantes.Roles.Gestion)]
 @using Mecano.Entidad.Constantes
 @using Mecano.Entidad.DTOs.Repuestos
 @inject IRepuestoService RepuestoService

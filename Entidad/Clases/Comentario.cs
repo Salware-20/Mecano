@@ -12,6 +12,8 @@ namespace Mecano.Entidad.Clases
     {
         public int ComentarioId { get; set; }
 
+        public int TallerId { get; set; }
+
         // Cliente al que pertenece el comentario (la ficha donde se muestra).
         public int ClienteId { get; set; }
         public Cliente Cliente { get; set; } = null!;
